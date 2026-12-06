@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "p0werj0int.mtg-theme-switcher",
+  "name": "MTG Theme Deck",
+  "version": "1.0.0",
+  "author": "p0werj0int",
+  "description": "Magic: The Gathering style 3D card-deck theme switcher for Omarchy with chromatic hue spectrum, color search, favourites, wallpaper preview, and custom theme creator",
+  "kinds": [
+    "overlay",
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "DeckOverlay.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "MTG Theme Deck",
+    "description": "Open the MTG-style theme card deck",
+    "category": "Appearance",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

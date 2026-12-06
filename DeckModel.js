@@ -1,0 +1,429 @@
+.pragma library
+
+var SORT_MODES = ["name_asc", "name_desc", "colour", "contrast", "newest", "oldest"]
+var PREVIEW_FITS = ["cover", "contain", "stretch"]
+var SOURCE_TABS = ["all", "builtin", "user", "favourites"]
+var MODE_FILTERS = ["all", "dark", "light"]
+
+// MTG frame palettes keyed by mana identity (W, U, B, R, G, M, C)
+var MANA_FRAMES = {
+  W: {
+    outer: "#141312",
+    frameTop: "#ebe3d0",
+    frameMid: "#d9ccb2",
+    frameBot: "#bfb093",
+    plateBg: "#f5efe2",
+    plateBorder: "#a89878",
+    oracleBg: "#f2eadb",
+    titleInk: "#1d1a16",
+    bodyInk: "#2b2620",
+    mutedInk: "#5e564a",
+    pipBg: "#f4edd9",
+    pipInk: "#2d2619",
+    glow: "#f0d799"
+  },
+  U: {
+    outer: "#111318",
+    frameTop: "#274d74",
+    frameMid: "#1c3756",
+    frameBot: "#12243b",
+    plateBg: "#1b2e47",
+    plateBorder: "#5b93c9",
+    oracleBg: "#132236",
+    titleInk: "#e8f2fc",
+    bodyInk: "#d3e3f5",
+    mutedInk: "#8db0d4",
+    pipBg: "#4997d6",
+    pipInk: "#091829",
+    glow: "#6cb8ff"
+  },
+  B: {
+    outer: "#0e0d10",
+    frameTop: "#332c3a",
+    frameMid: "#221e27",
+    frameBot: "#151218",
+    plateBg: "#1e1a24",
+    plateBorder: "#6a5c78",
+    oracleBg: "#17141c",
+    titleInk: "#ece6f2",
+    bodyInk: "#d5cde0",
+    mutedInk: "#958aa3",
+    pipBg: "#7d6b91",
+    pipInk: "#120d17",
+    glow: "#b08cd9"
+  },
+  R: {
+    outer: "#161110",
+    frameTop: "#7a2c24",
+    frameMid: "#571e19",
+    frameBot: "#381210",
+    plateBg: "#3d1815",
+    plateBorder: "#cf6855",
+    oracleBg: "#291210",
+    titleInk: "#fcebe6",
+    bodyInk: "#f2d6ce",
+    mutedInk: "#cf998c",
+    pipBg: "#e35d49",
+    pipInk: "#260906",
+    glow: "#ff8166"
+  },
+  G: {
+    outer: "#101411",
+    frameTop: "#245437",
+    frameMid: "#193c27",
+    frameBot: "#102619",
+    plateBg: "#183323",
+    plateBorder: "#57a372",
+    oracleBg: "#12261a",
+    titleInk: "#e7f7ec",
+    bodyInk: "#cde8d5",
+    mutedInk: "#8ab899",
+    pipBg: "#4fae6f",
+    pipInk: "#071f0f",
+    glow: "#72d996"
+  },
+  M: {
+    outer: "#14120e",
+    frameTop: "#8c7036",
+    frameMid: "#665023",
+    frameBot: "#403114",
+    plateBg: "#382c16",
+    plateBorder: "#d9b45b",
+    oracleBg: "#261e10",
+    titleInk: "#fcf3dc",
+    bodyInk: "#f0e1be",
+    mutedInk: "#c9b385",
+    pipBg: "#e3bd5b",
+    pipInk: "#241905",
+    glow: "#ffd978"
+  },
+  C: {
+    outer: "#121315",
+    frameTop: "#4d525c",
+    frameMid: "#363a42",
+    frameBot: "#22252b",
+    plateBg: "#2a2d33",
+    plateBorder: "#8d95a3",
+    oracleBg: "#1f2228",
+    titleInk: "#eef0f5",
+    bodyInk: "#d5dae3",
+    mutedInk: "#9aa2b0",
+    pipBg: "#9ca4b3",
+    pipInk: "#13151a",
+    glow: "#b8c4d9"
+  }
+}
+
+// Curated swatches for Color Search popover (MTG 5 + chromatic wheel + neutral)
+var COLOR_SEARCH_SWATCHES = [
+  { name: "Crimson", hex: "#e04f5f" },
+  { name: "Ember", hex: "#e87e4d" },
+  { name: "Gold", hex: "#e0b548" },
+  { name: "Lime", hex: "#8ec458" },
+  { name: "Forest", hex: "#3fa368" },
+  { name: "Teal", hex: "#38a8a0" },
+  { name: "Cyan", hex: "#45b7d9" },
+  { name: "Cobalt", hex: "#4f82e0" },
+  { name: "Indigo", hex: "#7368e0" },
+  { name: "Violet", hex: "#a868e0" },
+  { name: "Magenta", hex: "#d95fb2" },
+  { name: "Rose", hex: "#e06c8e" },
+  { name: "Ivory", hex: "#ede6d6" },
+  { name: "Slate", hex: "#6e7785" },
+  { name: "Obsidian", hex: "#1b1d24" }
+]
+
+function fileUrl(absPath) {
+  var s = String(absPath || "")
+  if (!s) return ""
+  var parts = s.split("/")
+  for (var i = 0; i < parts.length; i++) {
+    parts[i] = encodeURIComponent(parts[i])
+  }
+  return "file://" + parts.join("/")
+}
+
+// Strip markup characters, control characters, and bidi overrides for host-owned sinks.
+function plain(value, maxLen) {
+  var limit = maxLen > 0 ? maxLen : 120
+  var s = String(value === undefined || value === null ? "" : value)
+  s = s.replace(/[\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+  s = s.replace(/[<>&]/g, "")
+  s = s.replace(/\s+/g, " ").trim()
+  if (s.length > limit) s = s.slice(0, limit)
+  return s
+}
+
+function isValidHex(hex) {
+  return typeof hex === "string" && /^#[0-9A-Fa-f]{6}$/.test(hex.trim())
+}
+
+function normalizeHex(hex, fallback) {
+  var s = String(hex || "").trim()
+  if (/^[0-9A-Fa-f]{6}$/.test(s)) s = "#" + s
+  return isValidHex(s) ? s.toLowerCase() : (fallback || "#7aa2f7")
+}
+
+function hexToRgb(hex) {
+  var h = normalizeHex(hex, "#000000").slice(1)
+  return {
+    r: parseInt(h.slice(0, 2), 16) / 255,
+    g: parseInt(h.slice(2, 4), 16) / 255,
+    b: parseInt(h.slice(4, 6), 16) / 255
+  }
+}
+
+function hexToHsl(hex) {
+  var rgb = hexToRgb(hex)
+  var max = Math.max(rgb.r, rgb.g, rgb.b)
+  var min = Math.min(rgb.r, rgb.g, rgb.b)
+  var l = (max + min) / 2
+  var d = max - min
+  var h = 0
+  var s = 0
+  if (d !== 0) {
+    s = d / (1 - Math.abs(2 * l - 1))
+    if (max === rgb.r) h = ((rgb.g - rgb.b) / d) % 6
+    else if (max === rgb.g) h = (rgb.b - rgb.r) / d + 2
+    else h = (rgb.r - rgb.g) / d + 4
+    h = Math.round(h * 60)
+    if (h < 0) h += 360
+  }
+  return { h: h % 360, s: s, l: l }
+}
+
+function hueDistance(h1, h2) {
+  var d = Math.abs(h1 - h2) % 360
+  return d > 180 ? 360 - d : d
+}
+
+function rgbDistance(hexA, hexB) {
+  var a = hexToRgb(hexA)
+  var b = hexToRgb(hexB)
+  var dr = a.r - b.r
+  var dg = a.g - b.g
+  var db = a.b - b.b
+  return Math.sqrt(dr * dr + dg * dg + db * db)
+}
+
+function manaFrameFor(identity) {
+  return MANA_FRAMES[identity] || MANA_FRAMES.U
+}
+
+function cycleInList(list, current) {
+  var idx = list.indexOf(current)
+  return list[(idx + 1 + list.length) % list.length]
+}
+
+function themeMatchesColor(theme, targetHex, toleranceDeg) {
+  if (!isValidHex(targetHex) || !theme || !theme.colors) return true
+  var target = hexToHsl(targetHex)
+  var tol = toleranceDeg > 0 ? toleranceDeg : 32
+  var roles = ["accent", "blue", "red", "green", "yellow", "cyan", "magenta", "background"]
+
+  // Neutral / grayscale target matches low-saturation palettes with matching luminance
+  if (target.s < 0.14) {
+    if (theme.hue === -1) {
+      var bgL = hexToHsl(theme.colors.background || "#161822").l
+      return Math.abs(bgL - target.l) < 0.45
+    }
+    return rgbDistance(theme.colors.background || "#161822", targetHex) < 0.28 ||
+      rgbDistance(theme.colors.accent || "#7aa2f7", targetHex) < 0.28
+  }
+
+  for (var i = 0; i < roles.length; i++) {
+    var roleHex = theme.colors[roles[i]]
+    if (!isValidHex(roleHex)) continue
+    var hsl = hexToHsl(roleHex)
+    if (hsl.s < 0.15) continue
+    // Give accent slightly more generosity since it defines card identity
+    var effTol = roles[i] === "accent" ? tol * 1.15 : tol * 0.85
+    if (hueDistance(hsl.h, target.h) <= effTol) return true
+  }
+  return false
+}
+
+function filterAndSortThemes(themes, opts) {
+  if (!Array.isArray(themes)) return []
+  var o = opts || {}
+  var tab = o.sourceTab || "all"
+  var mode = o.modeFilter || "all"
+  var query = String(o.searchText || "").trim().toLowerCase()
+  var colorHex = o.colorFilterHex || ""
+  var colorTol = o.colorTolerance || 32
+  var sortMode = o.sortMode || "name_asc"
+  var favSet = Object.create(null)
+  if (Array.isArray(o.favourites)) {
+    for (var f = 0; f < o.favourites.length; f++) favSet[o.favourites[f]] = true
+  }
+
+  var out = []
+  for (var i = 0; i < themes.length; i++) {
+    var t = themes[i]
+    if (!t || !t.slug) continue
+
+    if (tab === "builtin" && t.source !== "builtin") continue
+    if (tab === "user" && t.source !== "user" && t.source !== "custom") continue
+    if (tab === "favourites" && !favSet[t.slug]) continue
+
+    if (mode !== "all" && t.mode !== mode) continue
+
+    if (query) {
+      var haystack = (
+        String(t.name || "") + " " +
+        String(t.slug || "") + " " +
+        String(t.source || "") + " " +
+        String(t.mode || "") + " " +
+        String(t.mana && t.mana.label || "") + " " +
+        String(t.mana && t.mana.identity || "") + " " +
+        String(t.colors && t.colors.accent || "")
+      ).toLowerCase()
+      if (haystack.indexOf(query) === -1) continue
+    }
+
+    if (colorHex && !themeMatchesColor(t, colorHex, colorTol)) continue
+
+    out.push(t)
+  }
+
+  out.sort(function(a, b) {
+    if (sortMode === "name_desc") return String(b.name).localeCompare(String(a.name))
+    if (sortMode === "colour") {
+      // Neutral/monochrome themes sit at the left edge (-1), chromatic themes follow 0..359
+      var ha = typeof a.hue === "number" ? a.hue : -1
+      var hb = typeof b.hue === "number" ? b.hue : -1
+      if (ha !== hb) return ha - hb
+      return (b.lightness || 0) - (a.lightness || 0)
+    }
+    if (sortMode === "contrast") {
+      var ca = Number(a.contrast) || 0
+      var cb = Number(b.contrast) || 0
+      if (cb !== ca) return cb - ca
+      return String(a.name).localeCompare(String(b.name))
+    }
+    if (sortMode === "newest") {
+      var ma = Number(a.mtime) || 0
+      var mb = Number(b.mtime) || 0
+      if (mb !== ma) return mb - ma
+      return String(a.name).localeCompare(String(b.name))
+    }
+    if (sortMode === "oldest") {
+      var oa = Number(a.mtime) || 0
+      var ob = Number(b.mtime) || 0
+      if (oa !== ob) return oa - ob
+      return String(a.name).localeCompare(String(b.name))
+    }
+    return String(a.name).localeCompare(String(b.name))
+  })
+
+  return out
+}
+
+// Find the best index in `deck` for a clicked position `t` in [0, 1] along the spectrum ribbon.
+// t < 0.08 targets neutral/monochrome themes; t >= 0.08 maps linearly to 0..360 deg hue.
+function findSpectrumJumpIndex(deck, t) {
+  if (!Array.isArray(deck) || deck.length === 0) return -1
+  var clamped = Math.max(0, Math.min(1, Number(t) || 0))
+  var wantNeutral = clamped < 0.08
+  var targetHue = wantNeutral ? -1 : ((clamped - 0.08) / 0.92) * 360
+
+  var bestIdx = 0
+  var bestScore = 1e9
+  for (var i = 0; i < deck.length; i++) {
+    var item = deck[i]
+    var h = typeof item.hue === "number" ? item.hue : -1
+    var score
+    if (wantNeutral) {
+      score = h === -1 ? 0 : (100 + (item.saturation || 0) * 100)
+    } else if (h === -1) {
+      score = 220
+    } else {
+      score = hueDistance(h, targetHue)
+    }
+    if (score < bestScore) {
+      bestScore = score
+      bestIdx = i
+    }
+  }
+  return bestIdx
+}
+
+function spectrumPositionForHue(hue) {
+  if (typeof hue !== "number" || hue < 0) return 0.04
+  return 0.08 + ((hue % 360) / 360) * 0.92
+}
+
+function pickRandomIndex(count, currentIndex) {
+  if (count <= 0) return 0
+  if (count === 1) return 0
+  var next = Math.floor(Math.random() * (count - 1))
+  if (next >= currentIndex) next += 1
+  return next
+}
+
+// Tiered 3D Coverflow layout for a card at signed `offset` from center.
+// Center card (offset=0) sits tall and proud; neighbors fan outward in a smooth arc.
+function cardTransform(offset, deckWidth, cardWidth) {
+  var absOff = Math.abs(offset)
+  var sign = offset < 0 ? -1 : (offset > 0 ? 1 : 0)
+  var maxVisible = 6
+
+  if (absOff > maxVisible + 0.5) {
+    return {
+      visible: false,
+      x: sign * deckWidth * 0.65,
+      y: 72,
+      scale: 0.62,
+      rotY: sign * -28,
+      rotZ: sign * 7,
+      opacity: 0,
+      z: 0
+    }
+  }
+
+  // Spread cards cleanly across available width without colliding into the center card
+  var baseGap = Math.min(cardWidth * 0.78, Math.max(118, (deckWidth - cardWidth) / 9.2))
+  var x = 0
+  if (absOff > 0) {
+    // First neighbor gets generous breathing room around the hero center card; outer cards tighten like a fanned deck
+    var firstStep = cardWidth * 0.96
+    var extraSteps = Math.max(0, absOff - 1)
+    var compressed = Math.pow(extraSteps, 0.88) * baseGap * 0.76
+    x = sign * (firstStep * Math.min(1, absOff) + compressed)
+  }
+
+  var scale = absOff === 0 ? 1.05 : Math.max(0.66, 0.92 - (absOff - 1) * 0.055)
+  var y = absOff === 0 ? -14 : (14 + Math.pow(absOff, 1.28) * 11)
+  var rotY = sign * -Math.min(26, absOff * 6.5)
+  var rotZ = sign * Math.min(6.5, absOff * 1.45)
+  var opacity = absOff === 0 ? 1.0 : Math.max(0.28, 0.92 - (absOff - 1) * 0.13)
+  var z = Math.round(100 - absOff * 10)
+
+  return {
+    visible: true,
+    x: x,
+    y: y,
+    scale: scale,
+    rotY: rotY,
+    rotZ: rotZ,
+    opacity: opacity,
+    z: z
+  }
+}
+
+// Compute the bounded window of deck indices around `selectedIndex` to instantiate in the Repeater.
+function visibleDeckSlice(deck, selectedIndex, radius) {
+  if (!Array.isArray(deck) || deck.length === 0) return []
+  var r = radius > 0 ? radius : 6
+  var out = []
+  var start = Math.max(0, selectedIndex - r)
+  var end = Math.min(deck.length - 1, selectedIndex + r)
+  for (var i = start; i <= end; i++) {
+    out.push({
+      deckIndex: i,
+      offset: i - selectedIndex,
+      theme: deck[i]
+    })
+  }
+  return out
+}

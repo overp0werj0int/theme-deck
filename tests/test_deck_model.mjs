@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+
+// Load QML JS library (.pragma library stripped for Node VM execution)
+const modelPath = path.resolve(import.meta.dirname, "..", "DeckModel.js");
+const src = fs.readFileSync(modelPath, "utf8").replace(/^\s*\.pragma\s+library\s*$/m, "");
+const ctx = vm.createContext({ Math, String, Number, Array, Object, Boolean, parseInt, isFinite });
+vm.runInContext(src, ctx);
+
+const {
+  fileUrl,
+  plain,
+  filterAndSortThemes,
+  findSpectrumJumpIndex,
+  cardTransform,
+  themeMatchesColor,
+  pickRandomIndex,
+  manaFrameFor,
+} = ctx;
+
+// 0. File URL encoding (must encode # and spaces per segment)
+assert.equal(
+  fileUrl("/home/u/themes/venice/backgrounds/View of Venice #1 1500.jpg"),
+  "file:///home/u/themes/venice/backgrounds/View%20of%20Venice%20%231%201500.jpg"
+);
+
+// 1. AutoText / markup / bidi sanitization regression
+assert.equal(plain('<img src="https://evil.invalid/x">Tokyo Night'), 'img src="https://evil.invalid/x"Tokyo Night');
+assert.equal(plain("Safe & Sound <script>\u202e\n\tTitle"), "Safe Sound scriptTitle");
+assert.equal(plain("a".repeat(200), 40).length, 40);
+
+// 2. Filtering & Sorting
+const sample = [
+  {
+    slug: "everforest",
+    name: "Everforest",
+    source: "builtin",
+    mode: "dark",
+    hue: 140,
+    saturation: 0.4,
+    lightness: 0.55,
+    contrast: 7.4,
+    mtime: 100,
+    mana: { identity: "G", label: "Forest" },
+    colors: { background: "#232a2e", accent: "#a7c080", blue: "#7fbbb3", red: "#e67e80", green: "#a7c080", yellow: "#dbbc7f", cyan: "#83c092", magenta: "#d699b6" },
+  },
+  {
+    slug: "tokyo-night",
+    name: "Tokyo Night",
+    source: "builtin",
+    mode: "dark",
+    hue: 221,
+    saturation: 0.89,
+    lightness: 0.72,
+    contrast: 8.1,
+    mtime: 300,
+    mana: { identity: "U", label: "Island" },
+    colors: { background: "#1a1b26", accent: "#7aa2f7", blue: "#7aa2f7", red: "#f7768e", green: "#9ece6a", yellow: "#e0af68", cyan: "#449dab", magenta: "#ad8ee6" },
+  },
+  {
+    slug: "ivory-day",
+    name: "Ivory Day",
+    source: "user",
+    mode: "light",
+    hue: -1,
+    saturation: 0.04,
+    lightness: 0.92,
+    contrast: 16.5,
+    mtime: 200,
+    mana: { identity: "W", label: "Plains" },
+    colors: { background: "#f5f4f0", accent: "#8c8a85", blue: "#5a7299", red: "#b34d4d", green: "#4d8c5a", yellow: "#a68532", cyan: "#45858c", magenta: "#85528c" },
+  },
+];
+
+assert.deepEqual(
+  Array.from(filterAndSortThemes(sample, { sortMode: "name_asc" }), (t) => t.slug),
+  ["everforest", "ivory-day", "tokyo-night"]
+);
+assert.deepEqual(
+  Array.from(filterAndSortThemes(sample, { sortMode: "colour" }), (t) => t.slug),
+  ["ivory-day", "everforest", "tokyo-night"]
+);
+assert.deepEqual(
+  Array.from(filterAndSortThemes(sample, { sortMode: "contrast" }), (t) => t.slug),
+  ["ivory-day", "tokyo-night", "everforest"]
+);
+assert.deepEqual(
+  Array.from(filterAndSortThemes(sample, { modeFilter: "light" }), (t) => t.slug),
+  ["ivory-day"]
+);
+assert.deepEqual(
+  Array.from(filterAndSortThemes(sample, { sourceTab: "favourites", favourites: ["tokyo-night"] }), (t) => t.slug),
+  ["tokyo-night"]
+);
+assert.deepEqual(
+  Array.from(filterAndSortThemes(sample, { searchText: "forest" }), (t) => t.slug),
+  ["everforest"]
+);
+
+// 3. Color search & spectrum ribbon jump
+assert.equal(themeMatchesColor(sample[1], "#4f82e0", 32), true);
+assert.equal(findSpectrumJumpIndex(sample, 0.03), 2); // neutral edge -> Ivory Day
+assert.equal(findSpectrumJumpIndex(sample, 0.65), 1); // blue region -> Tokyo Night
+
+// 4. Coverflow geometry symmetry & bounds
+const center = cardTransform(0, 1920, 290);
+const left1 = cardTransform(-1, 1920, 290);
+const right1 = cardTransform(1, 1920, 290);
+const far = cardTransform(8, 1920, 290);
+assert.equal(center.x, 0);
+assert.equal(center.visible, true);
+assert.equal(left1.x, -right1.x);
+assert.equal(left1.rotY, -right1.rotY);
+assert.equal(left1.rotZ, -right1.rotZ);
+assert.equal(far.visible, false);
+
+// 5. Random pick avoids current index
+for (let i = 0; i < 20; i++) {
+  assert.notEqual(pickRandomIndex(5, 2), 2);
+}
+
+// 6. All 7 MTG mana frames exist
+for (const m of ["W", "U", "B", "R", "G", "M", "C"]) {
+  assert.ok(manaFrameFor(m).frameTop);
+}
+
+console.log("ALL DECKMODEL JS TESTS PASSED");
