@@ -9,6 +9,17 @@ Rectangle {
   property string activeHex: ""
   property int tolerance: 32
 
+  // Live theme-synced chrome colors
+  property color bgColor: Qt.rgba(0.08, 0.09, 0.12, 0.95)
+  property color surfaceColor: Qt.rgba(0.14, 0.16, 0.22, 0.85)
+  property color outlineColor: Qt.rgba(0.48, 0.64, 0.97, 0.5)
+  property color subtleBorderColor: Qt.rgba(1, 1, 1, 0.16)
+  property color fgColor: "#f2f4fa"
+  property color mutedColor: "#9aa2b5"
+  property color accentColor: Commons.Color.accent
+  property color accentFillColor: Qt.rgba(0.48, 0.64, 0.97, 0.25)
+  property color urgentColor: "#f7768e"
+
   signal colorSelected(string hex)
   signal toleranceSelected(int deg)
   signal cleared()
@@ -17,9 +28,9 @@ Rectangle {
   width: 316
   height: col.implicitHeight + 24
   radius: 12
-  color: Qt.rgba(0.08, 0.09, 0.12, 0.96)
+  color: popover.bgColor
   border.width: 1
-  border.color: Qt.rgba(1, 1, 1, 0.16)
+  border.color: popover.outlineColor
 
   function t(key, fallback) {
     return strings ? strings.t(key) : fallback
@@ -41,7 +52,7 @@ Rectangle {
         width: parent.width - clearBtn.width - 8
         anchors.verticalCenter: parent.verticalCenter
         text: popover.t("color.title", "Search by Color")
-        color: "#f2f4fa"
+        color: popover.fgColor
         font.family: "Noto Serif"
         font.pixelSize: 13
         font.bold: true
@@ -52,15 +63,17 @@ Rectangle {
         width: clearTxt.implicitWidth + 14
         height: 22
         radius: 6
-        color: popover.activeHex ? Qt.rgba(0.95, 0.42, 0.46, 0.22) : Qt.rgba(1, 1, 1, 0.06)
+        color: popover.activeHex
+          ? Qt.rgba(popover.urgentColor.r, popover.urgentColor.g, popover.urgentColor.b, 0.22)
+          : popover.surfaceColor
         border.width: 1
-        border.color: popover.activeHex ? Qt.rgba(0.95, 0.42, 0.46, 0.65) : Qt.rgba(1, 1, 1, 0.12)
+        border.color: popover.activeHex ? popover.urgentColor : popover.subtleBorderColor
 
         PlainText {
           id: clearTxt
           anchors.centerIn: parent
           text: popover.t("action.clear", "Clear")
-          color: popover.activeHex ? "#ff9ba3" : "#9aa2b5"
+          color: popover.activeHex ? popover.urgentColor : popover.mutedColor
           font.family: Commons.Style.font.family
           font.pixelSize: 10
         }
@@ -76,7 +89,7 @@ Rectangle {
     PlainText {
       width: parent.width
       text: popover.t("color.subtitle", "Filter cards whose palette matches a target hue")
-      color: "#9aa2b5"
+      color: popover.mutedColor
       font.family: Commons.Style.font.family
       font.pixelSize: 10
       wrapMode: Text.WordWrap
@@ -98,7 +111,7 @@ Rectangle {
           radius: 7
           color: modelData.hex
           border.width: isChosen ? 2 : 1
-          border.color: isChosen ? "#ffffff" : Qt.rgba(1, 1, 1, 0.22)
+          border.color: isChosen ? popover.fgColor : popover.subtleBorderColor
 
           MouseArea {
             anchors.fill: parent
@@ -120,7 +133,7 @@ Rectangle {
       PlainText {
         anchors.verticalCenter: parent.verticalCenter
         text: popover.t("color.hexLabel", "Target Hex")
-        color: "#c5ccdc"
+        color: popover.mutedColor
         font.family: Commons.Style.font.family
         font.pixelSize: 11
       }
@@ -130,18 +143,18 @@ Rectangle {
         height: 18
         radius: 9
         anchors.verticalCenter: parent.verticalCenter
-        color: DeckModel.isValidHex(hexInput.text) ? hexInput.text : (popover.activeHex || "#4a5160")
+        color: DeckModel.isValidHex(hexInput.text) ? hexInput.text : (popover.activeHex || popover.accentColor)
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.35)
+        border.color: popover.subtleBorderColor
       }
 
       Rectangle {
         width: 108
         height: 26
         radius: 6
-        color: Qt.rgba(1, 1, 1, 0.07)
+        color: popover.surfaceColor
         border.width: 1
-        border.color: hexInput.activeFocus ? Commons.Color.accent : Qt.rgba(1, 1, 1, 0.16)
+        border.color: hexInput.activeFocus ? popover.accentColor : popover.subtleBorderColor
 
         TextInput {
           id: hexInput
@@ -150,7 +163,7 @@ Rectangle {
           anchors.rightMargin: 8
           verticalAlignment: TextInput.AlignVCenter
           text: popover.activeHex || "#"
-          color: "#f2f4fa"
+          color: popover.fgColor
           font.family: Commons.Style.font.family
           font.pixelSize: 12
           maximumLength: 7
@@ -171,7 +184,7 @@ Rectangle {
       PlainText {
         anchors.verticalCenter: parent.verticalCenter
         text: popover.t("color.tolerance", "Hue Match")
-        color: "#c5ccdc"
+        color: popover.mutedColor
         font.family: Commons.Style.font.family
         font.pixelSize: 11
       }
@@ -188,17 +201,18 @@ Rectangle {
           height: 24
           width: tolTxt.implicitWidth + 14
           radius: 6
-          color: selected ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.26) : Qt.rgba(1, 1, 1, 0.06)
+          color: selected ? popover.accentFillColor : popover.surfaceColor
           border.width: 1
-          border.color: selected ? Commons.Color.accent : Qt.rgba(1, 1, 1, 0.14)
+          border.color: selected ? popover.accentColor : popover.subtleBorderColor
 
           PlainText {
             id: tolTxt
             anchors.centerIn: parent
             text: modelData.label
-            color: selected ? "#ffffff" : "#b8c0d4"
+            color: selected ? popover.fgColor : popover.mutedColor
             font.family: Commons.Style.font.family
             font.pixelSize: 10
+            font.bold: selected
           }
 
           MouseArea {

@@ -7,6 +7,9 @@ Item {
 
   property var deck: []
   property int selectedIndex: 0
+  property color borderColor: Qt.rgba(1, 1, 1, 0.22)
+  property color needleFill: "#ffffff"
+  property color needleBorder: "#111318"
   property real activeHuePosition: {
     if (!deck || selectedIndex < 0 || selectedIndex >= deck.length) return 0.04
     return DeckModel.spectrumPositionForHue(deck[selectedIndex].hue)
@@ -25,7 +28,7 @@ Item {
     height: mouseArea.containsMouse ? 10 : 7
     radius: height / 2
     border.width: 1
-    border.color: Qt.rgba(1, 1, 1, 0.22)
+    border.color: ribbon.borderColor
     clip: true
 
     Behavior on height { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
@@ -67,9 +70,9 @@ Item {
     width: 10
     height: 16
     radius: 5
-    color: "#ffffff"
+    color: ribbon.needleFill
     border.width: 2
-    border.color: "#111318"
+    border.color: ribbon.needleBorder
 
     Behavior on x { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
   }

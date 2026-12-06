@@ -11,6 +11,19 @@ Rectangle {
   property string errorMessage: ""
   property bool saving: false
 
+  // Live theme-synced chrome colors
+  property color bgColor: Qt.rgba(0.07, 0.08, 0.11, 0.97)
+  property color surfaceColor: Qt.rgba(0.13, 0.15, 0.21, 0.85)
+  property color outlineColor: Qt.rgba(0.48, 0.64, 0.97, 0.5)
+  property color subtleBorderColor: Qt.rgba(1, 1, 1, 0.16)
+  property color fgColor: "#f4f6fc"
+  property color mutedColor: "#9aa3b8"
+  property color placeholderColor: "#6b748a"
+  property color accentColor: Commons.Color.accent
+  property color accentFillColor: Qt.rgba(0.48, 0.64, 0.97, 0.26)
+  property color accentInkColor: "#11131a"
+  property color urgentColor: "#ff8c96"
+
   signal createRequested(var spec)
   signal closeRequested()
 
@@ -156,11 +169,10 @@ Rectangle {
   width: 740
   height: 468
   radius: 16
-  color: Qt.rgba(0.07, 0.08, 0.11, 0.97)
+  color: modal.bgColor
   border.width: 2
-  border.color: Qt.rgba(1, 1, 1, 0.16)
+  border.color: modal.outlineColor
 
-  // Block clicks passing through to backdrop
   MouseArea { anchors.fill: parent }
 
   Row {
@@ -187,7 +199,6 @@ Rectangle {
         animateBob: false
       }
 
-      // Quick MTG Guild/Mana Presets
       Row {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 6
@@ -207,7 +218,7 @@ Rectangle {
             radius: 12
             color: modelData.col
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.35)
+            border.color: modal.subtleBorderColor
 
             PlainText {
               anchors.centerIn: parent
@@ -233,7 +244,6 @@ Rectangle {
       width: parent.width - 270
       spacing: 12
 
-      // Header
       Row {
         width: parent.width
         spacing: 8
@@ -244,14 +254,14 @@ Rectangle {
 
           PlainText {
             text: modal.t("creator.title", "Forge Custom Theme")
-            color: "#f4f6fc"
+            color: modal.fgColor
             font.family: "Noto Serif"
             font.pixelSize: 17
             font.bold: true
           }
           PlainText {
             text: modal.t("creator.subtitle", "Design a new Omarchy theme card and save to ~/.config/omarchy/themes/")
-            color: "#9aa3b8"
+            color: modal.mutedColor
             font.family: Commons.Style.font.family
             font.pixelSize: 10
           }
@@ -261,14 +271,14 @@ Rectangle {
           width: 26
           height: 26
           radius: 13
-          color: Qt.rgba(1, 1, 1, 0.08)
+          color: modal.surfaceColor
           border.width: 1
-          border.color: Qt.rgba(1, 1, 1, 0.16)
+          border.color: modal.subtleBorderColor
 
           PlainText {
             anchors.centerIn: parent
             text: "✕"
-            color: "#d4dae8"
+            color: modal.fgColor
             font.family: Commons.Style.font.family
             font.pixelSize: 11
           }
@@ -281,7 +291,6 @@ Rectangle {
         }
       }
 
-      // Theme Name + Dark/Light Mode
       Row {
         width: parent.width
         spacing: 10
@@ -292,7 +301,7 @@ Rectangle {
 
           PlainText {
             text: modal.t("creator.name", "Theme Name")
-            color: "#c5cde0"
+            color: modal.mutedColor
             font.family: Commons.Style.font.family
             font.pixelSize: 11
           }
@@ -301,9 +310,9 @@ Rectangle {
             width: parent.width
             height: 32
             radius: 7
-            color: Qt.rgba(1, 1, 1, 0.07)
+            color: modal.surfaceColor
             border.width: 1
-            border.color: nameInput.activeFocus ? Commons.Color.accent : Qt.rgba(1, 1, 1, 0.18)
+            border.color: nameInput.activeFocus ? modal.accentColor : modal.subtleBorderColor
 
             PlainText {
               anchors.verticalCenter: parent.verticalCenter
@@ -311,7 +320,7 @@ Rectangle {
               anchors.leftMargin: 10
               visible: !nameInput.text
               text: modal.t("creator.namePlaceholder", "e.g. Phyrexian Dusk")
-              color: "#6b748a"
+              color: modal.placeholderColor
               font.family: Commons.Style.font.family
               font.pixelSize: 12
             }
@@ -324,7 +333,7 @@ Rectangle {
               verticalAlignment: TextInput.AlignVCenter
               text: modal.themeName
               onTextEdited: modal.themeName = text
-              color: "#f4f6fc"
+              color: modal.fgColor
               font.family: Commons.Style.font.family
               font.pixelSize: 12
               maximumLength: 40
@@ -341,7 +350,7 @@ Rectangle {
 
           PlainText {
             text: modal.t("creator.mode", "Appearance")
-            color: "#c5cde0"
+            color: modal.mutedColor
             font.family: Commons.Style.font.family
             font.pixelSize: 11
           }
@@ -360,16 +369,17 @@ Rectangle {
                 width: 59
                 height: 32
                 radius: 7
-                color: sel ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.28) : Qt.rgba(1, 1, 1, 0.06)
+                color: sel ? modal.accentFillColor : modal.surfaceColor
                 border.width: 1
-                border.color: sel ? Commons.Color.accent : Qt.rgba(1, 1, 1, 0.16)
+                border.color: sel ? modal.accentColor : modal.subtleBorderColor
 
                 PlainText {
                   anchors.centerIn: parent
                   text: modelData.lbl
-                  color: sel ? "#ffffff" : "#b8c0d4"
+                  color: sel ? modal.fgColor : modal.mutedColor
                   font.family: Commons.Style.font.family
                   font.pixelSize: 12
+                  font.bold: sel
                 }
 
                 MouseArea {
@@ -383,10 +393,9 @@ Rectangle {
         }
       }
 
-      // Color Grid (3x3 editable hex fields)
       PlainText {
         text: modal.t("creator.colors", "Mana Palette")
-        color: "#c5cde0"
+        color: modal.mutedColor
         font.family: Commons.Style.font.family
         font.pixelSize: 11
       }
@@ -414,9 +423,9 @@ Rectangle {
             width: (parent.width - 16) / 3
             height: 44
             radius: 7
-            color: Qt.rgba(1, 1, 1, 0.05)
+            color: modal.surfaceColor
             border.width: 1
-            border.color: colorInput.activeFocus ? Commons.Color.accent : Qt.rgba(1, 1, 1, 0.14)
+            border.color: colorInput.activeFocus ? modal.accentColor : modal.subtleBorderColor
 
             Row {
               anchors.fill: parent
@@ -430,7 +439,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 color: DeckModel.normalizeHex(modal[modelData.key], "#7aa2f7")
                 border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.30)
+                border.color: modal.subtleBorderColor
               }
 
               Column {
@@ -440,7 +449,7 @@ Rectangle {
 
                 PlainText {
                   text: modelData.label
-                  color: "#8e97ad"
+                  color: modal.mutedColor
                   font.family: Commons.Style.font.family
                   font.pixelSize: 10
                 }
@@ -449,7 +458,7 @@ Rectangle {
                   id: colorInput
                   width: parent.width
                   text: modal[modelData.key]
-                  color: "#eef1f8"
+                  color: modal.fgColor
                   font.family: Commons.Style.font.family
                   font.pixelSize: 12
                   maximumLength: 7
@@ -465,7 +474,6 @@ Rectangle {
         }
       }
 
-      // Wallpaper source cycler
       Row {
         width: parent.width
         spacing: 8
@@ -474,7 +482,7 @@ Rectangle {
           id: wpLabel
           anchors.verticalCenter: parent.verticalCenter
           text: modal.t("creator.wallpaper", "Card Artwork")
-          color: "#c5cde0"
+          color: modal.mutedColor
           font.family: Commons.Style.font.family
           font.pixelSize: 11
         }
@@ -483,9 +491,9 @@ Rectangle {
           height: 28
           width: parent.width - wpLabel.implicitWidth - 8
           radius: 7
-          color: Qt.rgba(1, 1, 1, 0.06)
+          color: modal.surfaceColor
           border.width: 1
-          border.color: Qt.rgba(1, 1, 1, 0.14)
+          border.color: modal.subtleBorderColor
 
           PlainText {
             anchors.left: parent.left
@@ -497,7 +505,7 @@ Rectangle {
             text: modal.wallpaperChoiceIdx >= 0 && modal.wallpaperChoiceIdx < modal.wallpaperOptions.length
               ? modal.wallpaperOptions[modal.wallpaperChoiceIdx].name
               : modal.t("creator.wallpaperNone", "Use active theme wallpaper")
-            color: "#dce2f0"
+            color: modal.fgColor
             font.family: Commons.Style.font.family
             font.pixelSize: 11
           }
@@ -513,7 +521,6 @@ Rectangle {
         }
       }
 
-      // Error message + Footer Buttons
       Row {
         width: parent.width
         spacing: 10
@@ -522,7 +529,7 @@ Rectangle {
           width: parent.width - cancelBtn.width - saveBtn.width - 20
           anchors.verticalCenter: parent.verticalCenter
           text: modal.errorMessage
-          color: "#ff8c96"
+          color: modal.urgentColor
           font.family: Commons.Style.font.family
           font.pixelSize: 11
           elide: Text.ElideRight
@@ -533,15 +540,15 @@ Rectangle {
           height: 32
           width: cancelTxt.implicitWidth + 24
           radius: 7
-          color: Qt.rgba(1, 1, 1, 0.07)
+          color: modal.surfaceColor
           border.width: 1
-          border.color: Qt.rgba(1, 1, 1, 0.16)
+          border.color: modal.subtleBorderColor
 
           PlainText {
             id: cancelTxt
             anchors.centerIn: parent
             text: modal.t("action.cancel", "Cancel")
-            color: "#d4dae8"
+            color: modal.fgColor
             font.family: Commons.Style.font.family
             font.pixelSize: 12
           }
@@ -558,15 +565,15 @@ Rectangle {
           height: 32
           width: saveTxt.implicitWidth + 28
           radius: 7
-          color: modal.saving ? Qt.rgba(0.5, 0.5, 0.5, 0.35) : Commons.Color.accent
+          color: modal.saving ? modal.surfaceColor : modal.accentColor
           border.width: 1
-          border.color: Qt.lighter(Commons.Color.accent, 1.25)
+          border.color: Qt.lighter(modal.accentColor, 1.2)
 
           PlainText {
             id: saveTxt
             anchors.centerIn: parent
             text: modal.t("action.save", "Forge Theme")
-            color: "#11131a"
+            color: modal.saving ? modal.mutedColor : modal.accentInkColor
             font.family: "Noto Serif"
             font.pixelSize: 12
             font.bold: true
