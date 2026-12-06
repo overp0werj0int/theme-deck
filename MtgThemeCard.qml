@@ -37,7 +37,7 @@ Item {
     label: "Island · Arcane",
     flavor: "Deep tides, luminous indigo, and focused thought."
   })
-  readonly property var frame: DeckModel.manaFrameFor(mana.identity)
+  readonly property var frame: DeckModel.themeCardFrame(colors, themeData ? themeData.mode : "dark")
   readonly property bool isLegendary: isActiveTheme || isFavourite
   readonly property var wallpapers: (themeData && Array.isArray(themeData.wallpapers)) ? themeData.wallpapers : []
   readonly property int wpCount: wallpapers.length
@@ -636,7 +636,7 @@ Item {
       anchors.bottom: parent.bottom
       anchors.bottomMargin: 6
       text: card.padCollector(card.deckIndex + 1) + "/" + card.padCollector(card.deckCount) + " · OMR · " + card.mana.identity
-      color: "#a7abb5"
+      color: card.frame.collectorInk
       font.family: card.monoFont
       font.pixelSize: 8
       font.letterSpacing: 0.4

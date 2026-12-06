@@ -206,6 +206,70 @@ function rgbDistance(hexA, hexB) {
   return Math.sqrt(dr * dr + dg * dg + db * db)
 }
 
+function rgbToHex(r, g, b) {
+  function c(v) {
+    var n = Math.max(0, Math.min(255, Math.round(v * 255)))
+    var s = n.toString(16)
+    return s.length < 2 ? "0" + s : s
+  }
+  return "#" + c(r) + c(g) + c(b)
+}
+
+function mixHex(hexA, hexB, t) {
+  var a = hexToRgb(hexA)
+  var b = hexToRgb(hexB)
+  var k = Math.max(0, Math.min(1, Number(t) || 0))
+  return rgbToHex(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k)
+}
+
+// Build an authentic MTG card frame palette directly from the theme's own colors.
+function themeCardFrame(colors, mode) {
+  var c = colors || {}
+  var bg = normalizeHex(c.background, "#161822")
+  var fg = normalizeHex(c.foreground, "#d4d8ec")
+  var accent = normalizeHex(c.accent, "#7aa2f7")
+  var isLight = mode === "light" || hexToHsl(bg).l > 0.50
+  var surface = normalizeHex(c.surface, mixHex(bg, fg, isLight ? 0.08 : 0.12))
+
+  // Ensure surface is visibly distinct from bg when a theme sets them identically
+  if (rgbDistance(bg, surface) < 0.04) {
+    surface = mixHex(bg, fg, isLight ? 0.10 : 0.12)
+  }
+
+  var outer = isLight ? mixHex(fg, bg, 0.16) : mixHex(bg, "#050608", 0.56)
+  var collectorInk = isLight ? mixHex(bg, "#ffffff", 0.35) : mixHex(fg, bg, 0.34)
+  var frameTop = isLight
+    ? mixHex(surface, accent, 0.18)
+    : mixHex(mixHex(surface, bg, 0.12), accent, 0.28)
+  var frameMid = isLight
+    ? mixHex(surface, bg, 0.32)
+    : mixHex(surface, accent, 0.14)
+  var frameBot = isLight
+    ? mixHex(mixHex(surface, fg, 0.14), accent, 0.14)
+    : mixHex(bg, "#000000", 0.22)
+  var plateBg = isLight
+    ? mixHex(bg, "#ffffff", 0.40)
+    : mixHex(bg, surface, 0.68)
+  var plateBorder = mixHex(accent, fg, isLight ? 0.24 : 0.18)
+  var oracleBg = isLight ? bg : mixHex(bg, surface, 0.24)
+  var mutedInk = mixHex(fg, bg, 0.30)
+
+  return {
+    outer: outer,
+    collectorInk: collectorInk,
+    frameTop: frameTop,
+    frameMid: frameMid,
+    frameBot: frameBot,
+    plateBg: plateBg,
+    plateBorder: plateBorder,
+    oracleBg: oracleBg,
+    titleInk: fg,
+    bodyInk: fg,
+    mutedInk: mutedInk,
+    glow: accent
+  }
+}
+
 function manaFrameFor(identity) {
   return MANA_FRAMES[identity] || MANA_FRAMES.U
 }

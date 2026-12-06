@@ -18,6 +18,7 @@ const {
   themeMatchesColor,
   pickRandomIndex,
   manaFrameFor,
+  themeCardFrame,
 } = ctx;
 
 // 0. File URL encoding (must encode # and spaces per segment)
@@ -121,9 +122,14 @@ for (let i = 0; i < 20; i++) {
   assert.notEqual(pickRandomIndex(5, 2), 2);
 }
 
-// 6. All 7 MTG mana frames exist
+// 6. All 7 MTG mana frames + per-theme card frames exist
 for (const m of ["W", "U", "B", "R", "G", "M", "C"]) {
   assert.ok(manaFrameFor(m).frameTop);
 }
+const darkFrame = themeCardFrame(sample[1].colors, "dark");
+const lightFrame = themeCardFrame(sample[2].colors, "light");
+assert.equal(darkFrame.titleInk, "#d4d8ec");
+assert.equal(lightFrame.oracleBg, "#f5f4f0");
+assert.ok(darkFrame.collectorInk.startsWith("#") && lightFrame.collectorInk.startsWith("#"));
 
 console.log("ALL DECKMODEL JS TESTS PASSED");
