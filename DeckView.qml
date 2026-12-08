@@ -319,9 +319,51 @@ Item {
     return val === key && fallback ? fallback : val
   }
 
+  // Deal animation state (dealing cards out of the left library stack on open & box selection)
+  property real dealProgress: 1.0
+  property bool dealing: false
+  property bool pendingInitialDeal: false
+
+  SequentialAnimation {
+    id: dealAnim
+    ScriptAction { script: { root.dealing = true; root.dealProgress = 0.0 } }
+    NumberAnimation {
+      target: root
+      property: "dealProgress"
+      from: 0.0
+      to: 1.0
+      duration: Commons.Style.duration(720)
+      easing.type: Easing.Linear
+    }
+    ScriptAction { script: root.dealing = false }
+  }
+
+  function triggerDeal() {
+    if (Commons.Style.duration(100) === 0 || filteredThemes.length === 0) {
+      dealAnim.stop()
+      dealing = false
+      dealProgress = 1.0
+      return
+    }
+    dealAnim.restart()
+  }
+
+  function openDeckBoxes(focusSearchField) {
+    if (battlefield.casting) return
+    deckBoxOverlay.openWithState(sourceTab, searchText, colorFilterHex, colorTolerance, modeFilter, sortMode)
+    activeModal = "deckBoxes"
+    if (focusSearchField) {
+      Qt.callLater(function() { deckBoxOverlay.focusSearch() })
+    }
+  }
+
   function prepareOpen(payloadJson) {
     dismissingAfterCast = false
     battlefield.resetCastState()
+    dealAnim.stop()
+    dealing = false
+    dealProgress = 0.0
+    pendingInitialDeal = true
     var parsed = null
     if (payloadJson && typeof payloadJson === "string" && payloadJson.length <= 2048) {
       try { parsed = JSON.parse(payloadJson) } catch (e) { parsed = null }
@@ -337,6 +379,11 @@ Item {
   function prepareClose() {
     dismissingAfterCast = false
     activeModal = "none"
+    pendingInitialDeal = false
+    dealAnim.stop()
+    dealing = false
+    dealProgress = 1.0
+    deckBoxOverlay.blurSearch()
     battlefield.blurSearch()
     battlefield.resetCastState()
   }
@@ -559,6 +606,11 @@ Item {
       var keepSlug = selectedTheme ? selectedTheme.slug : currentThemeSlug
       allThemes = doc.themes.slice(0, 256)
       rebuildDeck(keepSlug)
+      if (pendingInitialDeal) {
+        pendingInitialDeal = false
+        visualIndex = selectedIndex
+        triggerDeal()
+      }
       if (bgTargetUrl && !bgCommittedUrl) commitBackgroundUrl(bgTargetUrl)
       Qt.callLater(checkBackgroundReady)
     } catch (e) {
@@ -867,16 +919,19 @@ Item {
     }
 
     Keys.onPressed: function(event) {
-      if (battlefield.searchHasFocus || battlefield.casting) return
+      if (battlefield.searchHasFocus || deckBoxOverlay.searchHasFocus || battlefield.casting) return
 
       if (event.key === Qt.Key_Escape) {
-        if (root.activeModal !== "none") {
+        if (root.activeModal === "deckBoxes") {
+          if (deckBoxOverlay.colorPopoverOpen) {
+            deckBoxOverlay.colorPopoverOpen = false
+          } else {
+            root.activeModal = "none"
+            keyCatcher.forceActiveFocus()
+          }
+        } else if (root.activeModal !== "none") {
           root.activeModal = "none"
           keyCatcher.forceActiveFocus()
-        } else if (root.searchText || root.colorFilterHex) {
-          root.searchText = ""
-          root.colorFilterHex = ""
-          root.rebuildDeck()
         } else {
           root.dismissRequested()
         }
@@ -884,7 +939,7 @@ Item {
         return
       }
 
-      if (root.activeModal === "themeCreator") return
+      if (root.activeModal === "themeCreator" || root.activeModal === "deckBoxes") return
 
       if (root.activeModal === "peek") {
         if (event.key === Qt.Key_Space || event.key === Qt.Key_P) {
@@ -932,16 +987,18 @@ Item {
       } else if (event.key === Qt.Key_R) {
         root.jumpRandom(); event.accepted = true
       } else if (event.key === Qt.Key_C) {
-        root.activeModal = (root.activeModal === "colorSearch" ? "none" : "colorSearch")
+        root.openDeckBoxes(false)
+        deckBoxOverlay.colorPopoverOpen = true
         event.accepted = true
       } else if (event.key === Qt.Key_N) {
         root.activeModal = "themeCreator"
         themeCreatorModal.resetForm()
         event.accepted = true
       } else if (event.key === Qt.Key_Tab) {
-        root.cycleSourceTab(); event.accepted = true
+        root.openDeckBoxes(false)
+        event.accepted = true
       } else if (event.key === Qt.Key_Slash) {
-        battlefield.focusSearch()
+        root.openDeckBoxes(true)
         event.accepted = true
       }
     }
@@ -970,6 +1027,7 @@ Item {
       wallpaperIndex: root.selectedWallpaperIndex
       animateCard: root.animateCard
       altarPresence: Math.max(0, 1.0 - Math.abs(root.selectedIndex - root.visualIndex) * 2.2)
+      dealProgress: root.dealProgress
       loading: root.loading
       isPeek: root.isPeek
       previewFit: root.previewFit
@@ -1044,6 +1102,7 @@ Item {
       onPeekRequested: root.activeModal = "peek"
       onDeleteRequested: root.activeModal = "deleteConfirm"
       onFocusDeckRequested: keyCatcher.forceActiveFocus()
+      onDeckStackClicked: root.openDeckBoxes(false)
       onCastAnimationFinished: {
         if (Commons.Style.duration(100) === 0) {
           root.dismissRequested()
@@ -1101,28 +1160,51 @@ Item {
             cardFlightStage.handCenterY
           )
 
-          visible: inRange && xform.visible
+          readonly property real dealOrder: Math.max(0, Math.min(1, (signedOffset + 5) / 10.0))
+          readonly property real dealDelay: dealOrder * 0.40
+          readonly property real rawDeal: root.dealProgress >= 0.999 ? 1.0
+            : Math.max(0, Math.min(1, (root.dealProgress - dealDelay) / 0.60))
+          readonly property real dealS: rawDeal >= 0.999 ? 1.0
+            : rawDeal * rawDeal * rawDeal * (rawDeal * (rawDeal * 6 - 15) + 10)
+          readonly property real dealArc: rawDeal >= 0.999 || rawDeal <= 0.001 ? 0.0
+            : Math.pow(Math.sin(rawDeal * Math.PI), 1.4) * 56
+          readonly property bool dealFaceDown: root.dealProgress < 0.999 && rawDeal < 0.48
+          readonly property real dealFlipY: {
+            if (root.dealProgress >= 0.999) return 0
+            if (rawDeal < 0.18) return 0
+            if (rawDeal < 0.48) return ((rawDeal - 0.18) / 0.30) * 90
+            if (rawDeal < 0.78) return 90 - ((rawDeal - 0.48) / 0.30) * 90
+            return 0
+          }
+          readonly property real deckOriginX: battlefield.x + battlefield.deckStackScreenX
+          readonly property real deckOriginY: battlefield.y + battlefield.deckStackScreenY
+          readonly property real targetCenterX: cardFlightStage.width / 2 + xform.x
+          readonly property real targetCenterY: xform.centerY + (isPlayedCard ? battlefield.castCardLiftY : 0)
+
+          visible: inRange && xform.visible && (root.dealProgress >= 0.999 || rawDeal > 0.01)
           themeData: inRange ? root.filteredThemes[slotDeckIndex] : null
           deckIndex: inRange ? slotDeckIndex : 0
           deckCount: Math.max(1, root.filteredThemes.length)
-          isCentered: isPlayedCard && settledOnAltar
+          isCentered: isPlayedCard && settledOnAltar && !root.dealing
           isActiveTheme: !!(themeData && themeData.slug === root.currentThemeSlug)
           isFavourite: !!(themeData && root.isFavouriteSlug(themeData.slug))
           wallpaperIndex: (themeData && typeof root.wallpaperIndices[themeData.slug] === "number")
             ? root.wallpaperIndices[themeData.slug] : 0
-          animateBob: root.animateCard && isPlayedCard && settledOnAltar && !battlefield.casting
-          backdropSource: (isPlayedCard && settledOnAltar && !battlefield.casting) ? battlefield : null
+          animateBob: root.animateCard && isPlayedCard && settledOnAltar && !battlefield.casting && !root.dealing
+          showBack: dealFaceDown
+          backdropSource: (isPlayedCard && settledOnAltar && !battlefield.casting && !root.dealing) ? battlefield : null
           backdropRect: Qt.rect(slotCard.x - battlefield.x, slotCard.y + slotCard.bobOffset - battlefield.y, slotCard.width, slotCard.height)
 
           width: battlefield.playedCardWidth
           height: battlefield.playedCardHeight
           transformOrigin: Item.Center
 
-          x: cardFlightStage.width / 2 - width / 2 + xform.x
-          y: xform.centerY - height / 2 + (isPlayedCard ? battlefield.castCardLiftY : 0)
-          scale: xform.scale * (isPlayedCard ? battlefield.castCardScale : 1.0)
-          opacity: isPlayedCard ? xform.opacity : (xform.opacity * cardFlightStage.castDimFactor)
-          z: xform.z
+          x: (deckOriginX + (targetCenterX - deckOriginX) * dealS) - width / 2
+          y: (deckOriginY + (targetCenterY - deckOriginY) * dealS - dealArc) - height / 2
+          scale: (0.58 + (xform.scale - 0.58) * dealS) * (isPlayedCard ? battlefield.castCardScale : 1.0)
+          opacity: (isPlayedCard ? xform.opacity : (xform.opacity * cardFlightStage.castDimFactor))
+            * (root.dealProgress >= 0.999 ? 1.0 : Math.min(1.0, rawDeal * 5.0))
+          z: root.dealing ? Math.round(160 + rawDeal * 80 - Math.abs(signedOffset) * 5) : xform.z
 
           transform: [
             Rotation {
@@ -1135,13 +1217,13 @@ Item {
               origin.x: slotCard.width / 2
               origin.y: slotCard.height / 2
               axis { x: 0; y: 1; z: 0 }
-              angle: slotCard.xform.rotY
+              angle: slotCard.xform.rotY * slotCard.dealS + slotCard.dealFlipY
             },
             Rotation {
               origin.x: slotCard.width / 2
               origin.y: slotCard.height * 0.85
               axis { x: 0; y: 0; z: 1 }
-              angle: slotCard.xform.rotZ
+              angle: -10 * (1 - slotCard.dealS) + slotCard.xform.rotZ * slotCard.dealS
             }
           ]
 
@@ -1165,7 +1247,7 @@ Item {
     // ---- 4B. SCREEN-SPACE CAST BUTTON (Top-Right Screen Corner, No Perspective, Tight Padding) ----
     Rectangle {
       id: castButton
-      visible: !root.isPeek && root.selectedTheme !== null
+      visible: !root.isPeek && root.activeModal === "none" && root.selectedTheme !== null
       anchors.top: parent.top
       anchors.right: parent.right
       anchors.topMargin: 18
@@ -1242,6 +1324,63 @@ Item {
         color: root.chromeMuted
         font.family: Commons.Style.font.family
         font.pixelSize: 11
+      }
+    }
+
+    // ---- 5B. FLAT DECK BOX SELECTOR OVERLAY (Dimmed Screen + Top Filter Bar + 3 Deck Boxes) ----
+    DeckBoxOverlay {
+      id: deckBoxOverlay
+      anchors.fill: parent
+      visible: root.activeModal === "deckBoxes"
+      z: 280
+      strings: strings
+      allThemes: root.allThemes
+      favourites: root.favourites
+      currentThemeSlug: root.currentThemeSlug
+      activeSourceTab: root.sourceTab
+      focusedBg: root.focusedBg
+      focusedSurface: root.focusedSurface
+      focusedAccent: root.focusedAccent
+      focusedRed: root.focusedRed
+      focusedYellow: root.focusedYellow
+      chromeBg: root.chromeModalBg
+      chromeSurface: root.chromeSurface
+      chromeOutline: root.chromeOutline
+      chromeSubtleBorder: root.chromeSubtleBorder
+      chromeFg: root.chromeFg
+      chromeMuted: root.chromeMuted
+      chromePlaceholder: root.chromePlaceholder
+      chromeAccentFill: root.chromeAccentFill
+
+      onBoxSelected: function(tabId, search, colorHex, colorTol, mode, sort) {
+        root.sourceTab = tabId
+        root.searchText = search
+        root.colorFilterHex = colorHex
+        root.colorTolerance = colorTol
+        root.modeFilter = mode
+        root.sortMode = sort
+        root.activeModal = "none"
+        root.rebuildDeck()
+        root.visualIndex = root.selectedIndex
+        root.persistState()
+        root.triggerDeal()
+        keyCatcher.forceActiveFocus()
+      }
+
+      onDismissed: {
+        root.activeModal = "none"
+        keyCatcher.forceActiveFocus()
+      }
+
+      onRandomRequested: {
+        root.activeModal = "none"
+        root.jumpRandom()
+        keyCatcher.forceActiveFocus()
+      }
+
+      onForgeRequested: {
+        root.activeModal = "themeCreator"
+        themeCreatorModal.resetForm()
       }
     }
 

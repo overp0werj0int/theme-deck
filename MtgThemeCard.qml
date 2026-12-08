@@ -16,6 +16,7 @@ Item {
   property int wallpaperIndex: 0
   property bool animateBob: true
   property bool showShadow: true
+  property bool showBack: false
   property Item backdropSource: null
   property rect backdropRect: Qt.rect(0, 0, 0, 0)
 
@@ -140,9 +141,22 @@ Item {
     color: Qt.rgba(0, 0, 0, card.isCentered ? 0.58 : 0.40)
   }
 
+  // Face-down card back shown during the first half of the deal flip animation
+  DeckCardBack {
+    visible: card.showBack
+    x: 0
+    y: card.bobOffset
+    width: card.width
+    height: card.height
+    accentColor: card.colors.accent
+    bgColor: card.colors.background
+    surfaceColor: card.colors.surface
+  }
+
   // Main MTG card stock (90% opacity border with live GPU backdrop blur)
   Item {
     id: cardBody
+    visible: !card.showBack
     x: 0
     y: card.bobOffset
     width: card.width

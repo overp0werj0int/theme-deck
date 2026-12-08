@@ -46,9 +46,10 @@ Item {
   property color chromeAccentFill: Qt.rgba(0.48, 0.64, 0.97, 0.26)
   property color chromeAccentInk: "#12141a"
 
-  // Cast animation state (driven when user applies a theme)
+  // Cast & deal animation state
   property bool casting: false
   property real altarPresence: 1.0
+  property real dealProgress: 1.0
   property real castWaveScale: 0.45
   property real castWaveOpacity: 0.0
   property real castFlashOpacity: 0.0
@@ -76,15 +77,11 @@ Item {
   signal deleteRequested()
   signal focusDeckRequested()
   signal castAnimationFinished()
+  signal deckStackClicked()
 
-  readonly property bool searchHasFocus: searchInput.activeFocus
-  function focusSearch() {
-    searchInput.forceActiveFocus()
-    searchInput.selectAll()
-  }
-  function blurSearch() {
-    searchInput.focus = false
-  }
+  readonly property bool searchHasFocus: false
+  function focusSearch() {}
+  function blurSearch() {}
 
   function t(key, fallback) {
     if (!strings) return fallback
@@ -124,6 +121,12 @@ Item {
   readonly property real castPointLocalY: altarCenter.y + altarCenter.height / 2 + 4
   readonly property real castPointScreenY: Math.round(height * 0.62 + (castPointLocalY - height * 0.62) * 0.927)
   readonly property real castTargetLiftY: castPointScreenY - (altarCenterY + 34)
+
+  // Screen-space center of the top card of the bottom-left Library Deck Stack (origin for dealing cards!)
+  readonly property real deckStackLocalX: libraryDeckStack.x + libraryDeckStack.width / 2 + 4
+  readonly property real deckStackLocalY: libraryDeckStack.y + libraryDeckStack.height / 2 + 4 - libraryDeckStack.stackThicknessPx
+  readonly property real deckStackScreenX: deckStackLocalX
+  readonly property real deckStackScreenY: Math.round(height * 0.62 + (deckStackLocalY - height * 0.62) * 0.927)
 
   readonly property var themeWallpapers: (selectedTheme && selectedTheme.wallpapers && selectedTheme.wallpapers.length > 0)
     ? selectedTheme.wallpapers.slice(0, 9) : []
@@ -356,7 +359,7 @@ Item {
         GradientStop { position: 1.00; color: Qt.rgba(arena.focusedBg.r, arena.focusedBg.g, arena.focusedBg.b, arena.focusedIsLight ? 0.95 : 0.94) }
       }
 
-      readonly property int arenaTop: 58
+      readonly property int arenaTop: 18
       readonly property int arenaBottom: tableSurface.height - 16
       readonly property int arenaH: Math.max(200, arenaBottom - arenaTop)
       readonly property int halfH: Math.round(arenaH / 2)
@@ -552,424 +555,6 @@ Item {
         color: arena.focusedAccent
         opacity: arena.castFlashOpacity * 0.26
         visible: opacity > 0.005
-      }
-
-      // ---- 1. INLAID TOP COMMAND RAIL + SPECTRUM CONDUIT + KEYBOARD HELP LINE ----
-      Column {
-        id: horizonRail
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.topMargin: 10
-        anchors.leftMargin: 16
-        anchors.rightMargin: 16
-        spacing: 4
-        z: 40
-
-        Rectangle {
-          id: railBar
-          width: parent.width
-          height: 38
-          radius: 8
-          color: Qt.rgba(arena.focusedBg.r, arena.focusedBg.g, arena.focusedBg.b, arena.focusedIsLight ? 0.78 : 0.76)
-          border.width: 1
-          border.color: arena.chromeSubtleBorder
-
-          MouseArea { anchors.fill: parent }
-
-          Row {
-            anchors.left: parent.left
-            anchors.leftMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
-
-            Row {
-              anchors.verticalCenter: parent.verticalCenter
-              spacing: 6
-
-              PlainText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "\u{F0638}"
-                color: arena.focusedAccent
-                font.family: Commons.Style.font.family
-                font.pixelSize: 16
-              }
-
-              PlainText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: arena.t("app.title", "Theme Deck")
-                color: arena.chromeFg
-                font.family: "Noto Serif"
-                font.pixelSize: 13
-                font.bold: true
-              }
-
-              Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                height: 18
-                width: deckCountTxt.implicitWidth + 10
-                radius: 9
-                color: arena.chromeSurface
-                border.width: 1
-                border.color: arena.chromeSubtleBorder
-
-                PlainText {
-                  id: deckCountTxt
-                  anchors.centerIn: parent
-                  text: String(arena.filteredThemes.length)
-                  color: arena.chromeMuted
-                  font.family: Commons.Style.font.family
-                  font.pixelSize: 10
-                }
-              }
-            }
-
-            Rectangle {
-              width: Math.min(200, Math.max(132, railBar.width * 0.16))
-              height: 26
-              radius: 6
-              anchors.verticalCenter: parent.verticalCenter
-              color: arena.chromeSurface
-              border.width: 1
-              border.color: searchInput.activeFocus ? arena.focusedAccent : arena.chromeSubtleBorder
-
-              PlainText {
-                id: searchIcon
-                anchors.left: parent.left
-                anchors.leftMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                text: "\u{F0349}"
-                color: arena.chromeMuted
-                font.family: Commons.Style.font.family
-                font.pixelSize: 11
-              }
-
-              PlainText {
-                anchors.left: searchIcon.right
-                anchors.leftMargin: 5
-                anchors.right: parent.right
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !searchInput.text
-                text: arena.t("search.placeholder", "Search themes, mana, hex…")
-                color: arena.chromePlaceholder
-                font.family: Commons.Style.font.family
-                font.pixelSize: 10
-                elide: Text.ElideRight
-              }
-
-              TextInput {
-                id: searchInput
-                anchors.left: searchIcon.right
-                anchors.leftMargin: 5
-                anchors.right: clearSearchBtn.visible ? clearSearchBtn.left : parent.right
-                anchors.rightMargin: 5
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                verticalAlignment: TextInput.AlignVCenter
-                text: arena.searchText
-                color: arena.chromeFg
-                font.family: Commons.Style.font.family
-                font.pixelSize: 11
-                maximumLength: 64
-                selectByMouse: true
-                onTextEdited: arena.searchEdited(text)
-                Keys.onEscapePressed: {
-                  if (arena.searchText) arena.searchCleared()
-                  else arena.focusDeckRequested()
-                }
-                Keys.onReturnPressed: arena.searchSubmitted()
-                Keys.onDownPressed: arena.searchSubmitted()
-              }
-
-              PlainText {
-                id: clearSearchBtn
-                visible: arena.searchText.length > 0
-                anchors.right: parent.right
-                anchors.rightMargin: 7
-                anchors.verticalCenter: parent.verticalCenter
-                text: "✕"
-                color: arena.chromeMuted
-                font.family: Commons.Style.font.family
-                font.pixelSize: 10
-                MouseArea {
-                  anchors.fill: parent
-                  anchors.margins: -4
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: arena.searchCleared()
-                }
-              }
-            }
-
-            Rectangle {
-              height: 26
-              width: colorBtnRow.implicitWidth + 14
-              radius: 6
-              anchors.verticalCenter: parent.verticalCenter
-              color: (arena.colorFilterHex || arena.activeModal === "colorSearch")
-                ? arena.chromeAccentFill : arena.chromeSurface
-              border.width: 1
-              border.color: (arena.colorFilterHex || arena.activeModal === "colorSearch")
-                ? arena.focusedAccent : arena.chromeSubtleBorder
-
-              Row {
-                id: colorBtnRow
-                anchors.centerIn: parent
-                spacing: 5
-
-                Rectangle {
-                  visible: arena.colorFilterHex.length > 0
-                  width: 10
-                  height: 10
-                  radius: 5
-                  anchors.verticalCenter: parent.verticalCenter
-                  color: arena.colorFilterHex || arena.focusedAccent
-                  border.width: 1
-                  border.color: arena.chromeFg
-                }
-
-                PlainText {
-                  visible: arena.colorFilterHex.length === 0
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: "\u{F03D8}"
-                  color: arena.focusedAccent
-                  font.family: Commons.Style.font.family
-                  font.pixelSize: 12
-                }
-
-                PlainText {
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: arena.colorFilterHex ? arena.colorFilterHex.toUpperCase() : arena.t("action.colorSearch", "Color")
-                  color: arena.chromeFg
-                  font.family: Commons.Style.font.family
-                  font.pixelSize: 10
-                }
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: arena.colorSearchToggled()
-              }
-            }
-          }
-
-          Row {
-            anchors.centerIn: parent
-            spacing: 3
-            visible: railBar.width >= 880
-
-            Repeater {
-              model: [
-                { id: "all",        lbl: arena.t("tab.all", "All") },
-                { id: "builtin",    lbl: arena.t("tab.builtin", "Built-In") },
-                { id: "user",       lbl: arena.t("tab.user", "User") },
-                { id: "favourites", lbl: "★ " + arena.t("tab.favourites", "Favourites") }
-              ]
-              delegate: Rectangle {
-                required property var modelData
-                readonly property bool sel: arena.sourceTab === modelData.id
-                height: 26
-                width: tabTxt.implicitWidth + 14
-                radius: 6
-                color: sel ? arena.chromeAccentFill : "transparent"
-                border.width: sel ? 1 : 0
-                border.color: arena.focusedAccent
-
-                PlainText {
-                  id: tabTxt
-                  anchors.centerIn: parent
-                  text: modelData.lbl
-                  color: sel ? arena.chromeFg : arena.chromeMuted
-                  font.family: Commons.Style.font.family
-                  font.pixelSize: 11
-                  font.bold: sel
-                }
-
-                MouseArea {
-                  anchors.fill: parent
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: arena.sourceTabSelected(modelData.id)
-                }
-              }
-            }
-          }
-
-          Row {
-            anchors.right: parent.right
-            anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 5
-
-            Rectangle {
-              height: 26
-              width: modeRow.implicitWidth + 6
-              radius: 6
-              color: arena.chromeSurface
-              border.width: 1
-              border.color: arena.chromeSubtleBorder
-
-              Row {
-                id: modeRow
-                anchors.centerIn: parent
-                spacing: 2
-
-                Repeater {
-                  model: [
-                    { id: "all",   lbl: arena.t("mode.all", "All") },
-                    { id: "dark",  lbl: "\u{F0594}" },
-                    { id: "light", lbl: "\u{F0599}" }
-                  ]
-                  delegate: Rectangle {
-                    required property var modelData
-                    readonly property bool sel: arena.modeFilter === modelData.id
-                    height: 20
-                    width: Math.max(24, modeLbl.implicitWidth + 10)
-                    radius: 5
-                    color: sel ? arena.chromeAccentFill : "transparent"
-                    border.width: sel ? 1 : 0
-                    border.color: arena.focusedAccent
-
-                    PlainText {
-                      id: modeLbl
-                      anchors.centerIn: parent
-                      text: modelData.lbl
-                      color: sel ? arena.chromeFg : arena.chromeMuted
-                      font.family: Commons.Style.font.family
-                      font.pixelSize: 10
-                    }
-
-                    MouseArea {
-                      anchors.fill: parent
-                      cursorShape: Qt.PointingHandCursor
-                      onClicked: arena.modeFilterSelected(modelData.id)
-                    }
-                  }
-                }
-              }
-            }
-
-            Rectangle {
-              height: 26
-              width: sortRow.implicitWidth + 12
-              radius: 6
-              color: arena.chromeSurface
-              border.width: 1
-              border.color: arena.chromeSubtleBorder
-
-              Row {
-                id: sortRow
-                anchors.centerIn: parent
-                spacing: 4
-
-                PlainText {
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: "\u{F04BA}"
-                  color: arena.chromeMuted
-                  font.family: Commons.Style.font.family
-                  font.pixelSize: 11
-                }
-
-                PlainText {
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: arena.t("sort." + arena.sortMode, arena.sortMode)
-                  color: arena.chromeFg
-                  font.family: Commons.Style.font.family
-                  font.pixelSize: 10
-                }
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: arena.sortCycled()
-              }
-            }
-
-            Rectangle {
-              width: 26
-              height: 26
-              radius: 6
-              color: arena.chromeSurface
-              border.width: 1
-              border.color: arena.chromeSubtleBorder
-
-              PlainText {
-                anchors.centerIn: parent
-                text: "\u{F049F}"
-                color: arena.chromeFg
-                font.family: Commons.Style.font.family
-                font.pixelSize: 12
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: arena.randomRequested()
-              }
-            }
-
-            Rectangle {
-              height: 26
-              width: forgeRow.implicitWidth + 12
-              radius: 6
-              color: arena.chromeAccentFill
-              border.width: 1
-              border.color: arena.focusedAccent
-
-              Row {
-                id: forgeRow
-                anchors.centerIn: parent
-                spacing: 3
-
-                PlainText {
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: "\u{F0415}"
-                  color: arena.chromeFg
-                  font.family: Commons.Style.font.family
-                  font.pixelSize: 11
-                }
-                PlainText {
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: arena.t("action.newTheme", "Forge")
-                  color: arena.chromeFg
-                  font.family: Commons.Style.font.family
-                  font.pixelSize: 10
-                  font.bold: true
-                }
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: arena.forgeRequested()
-              }
-            }
-
-            Rectangle {
-              width: 26
-              height: 26
-              radius: 6
-              color: arena.chromeSurface
-              border.width: 1
-              border.color: arena.chromeSubtleBorder
-
-              PlainText {
-                anchors.centerIn: parent
-                text: "✕"
-                color: arena.chromeFg
-                font.family: Commons.Style.font.family
-                font.pixelSize: 10
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: arena.dismissRequested()
-              }
-            }
-          }
-        }
       }
 
       // ---- 2A. OPPONENT'S HALF (TOP-CENTER): ACTIVE THEME CARD FLOATING IN REVERSE DIRECTION ----
@@ -1286,14 +871,127 @@ Item {
         }
       }
 
-      // ---- 3. BOTTOM-LEFT CORNER: FREE-FLOATING ANGLED CIRCLE OF MANA ORBS ----
+      // ---- 3A. BOTTOM-LEFT CORNER: FAT FACE-DOWN LIBRARY DECK STACK (Clickable -> Deck Box Overlay) ----
+      Item {
+        id: libraryDeckStack
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 36
+        anchors.bottomMargin: 32
+        width: 124
+        height: 174
+        z: 28
+
+        // Fat deck thins smoothly as cards deal into hand, never reaching zero (18 -> 10 cards thick)
+        readonly property int maxLayers: 18
+        readonly property int minLayers: Math.max(8, Math.min(11, Math.max(8, Math.round(arena.filteredThemes.length / 8))))
+        readonly property real visibleLayers: maxLayers - (maxLayers - minLayers) * Math.max(0, Math.min(1, arena.dealProgress))
+        readonly property real layerStep: 1.6
+        readonly property real stackThicknessPx: visibleLayers * layerStep
+        property real hoverLift: deckArea.containsMouse ? -6 : 0
+
+        Behavior on hoverLift { NumberAnimation { duration: Commons.Style.duration(160); easing.type: Easing.OutCubic } }
+
+        // Deep grounded blurred shadow under the fat deck stack
+        SoftShadow {
+          anchors.fill: parent
+          offset: Qt.vector2d(4, 14)
+          radius: 9
+          blur: 28
+          spread: 2
+          color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.36 : 0.68)
+        }
+
+        // Physical stacked card-stock slices giving authentic fat deck thickness
+        Repeater {
+          model: 18
+          delegate: Rectangle {
+            required property int index
+            visible: index < Math.ceil(libraryDeckStack.visibleLayers)
+            x: Math.round(-index * 0.25)
+            y: Math.round(-index * libraryDeckStack.layerStep + libraryDeckStack.hoverLift * (index / 18.0) * 0.45)
+            width: libraryDeckStack.width
+            height: libraryDeckStack.height
+            radius: 8
+            antialiasing: true
+            color: (index % 2 === 0) ? "#1b1822" : "#2b2530"
+            border.width: 1
+            border.color: (index % 3 === 0)
+              ? Qt.rgba(0.86, 0.78, 0.62, 0.34)
+              : Qt.rgba(0.55, 0.50, 0.44, 0.22)
+          }
+        }
+
+        // Subtle golden hover aura behind the top card
+        SoftShadow {
+          visible: deckArea.containsMouse
+          x: Math.round(-libraryDeckStack.visibleLayers * 0.25)
+          y: Math.round(-libraryDeckStack.stackThicknessPx + libraryDeckStack.hoverLift)
+          width: parent.width
+          height: parent.height
+          offset: Qt.vector2d(0, 2)
+          radius: 9
+          blur: 22
+          spread: 2
+          color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, 0.55)
+        }
+
+        // Top face-down card with ornate Omarchy Themes card back
+        DeckCardBack {
+          id: topDeckCard
+          x: Math.round(-libraryDeckStack.visibleLayers * 0.25)
+          y: Math.round(-libraryDeckStack.stackThicknessPx + libraryDeckStack.hoverLift)
+          width: parent.width
+          height: parent.height
+          accentColor: arena.focusedAccent
+          bgColor: arena.focusedBg
+          surfaceColor: arena.focusedSurface
+        }
+
+        // Compact deck count pill nestled at bottom-right of the deck stack
+        Rectangle {
+          anchors.right: topDeckCard.right
+          anchors.bottom: topDeckCard.bottom
+          anchors.margins: 7
+          height: 18
+          width: Math.round(stackCntTxt.implicitWidth) + 12
+          radius: 9
+          color: Qt.rgba(0.06, 0.05, 0.09, 0.88)
+          border.width: 1
+          border.color: deckArea.containsMouse ? arena.focusedAccent : "#caa255"
+
+          PlainText {
+            id: stackCntTxt
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: 0.5
+            text: String(arena.filteredThemes.length)
+            color: "#fae4ab"
+            font.family: Commons.Style.font.family
+            font.pixelSize: 9
+            font.bold: true
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+          }
+        }
+
+        MouseArea {
+          id: deckArea
+          anchors.fill: parent
+          anchors.topMargin: -34
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: arena.deckStackClicked()
+        }
+      }
+
+      // ---- 3B. BOTTOM-LEFT INBOARD: FREE-FLOATING ANGLED CIRCLE OF MANA ORBS ----
       Item {
         id: leftWing
         visible: arena.selectedTheme !== null
         anchors.left: parent.left
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 40
-        anchors.bottomMargin: 36
+        anchors.leftMargin: 196
+        anchors.bottomMargin: 34
         width: 184
         height: 184
         z: 25
