@@ -409,9 +409,9 @@ Item {
       // Centerline Battlefield Divider splitting Opponent's Half (top) and Our Half (bottom)
       Rectangle {
         id: centerDivider
-        x: tableSurface.arenaLeft
+        x: 0
         y: tableSurface.arenaMidY - 1
-        width: tableSurface.arenaW
+        width: parent.width
         height: 2
         z: 10
         gradient: Gradient {
@@ -753,21 +753,6 @@ Item {
         isLightTheme: arena.focusedIsLight
       }
 
-      // ---- 2D. OPPONENT'S HALF (TOP-RIGHT INBOARD): COMPACT FLOATING MANA ORBS ----
-      ManaOrbRing {
-        id: opponentOrbsWing
-        visible: arena.activeTheme !== null && arena.opponentManaColors.length > 0
-        anchors.right: opponentDeckStack.left
-        anchors.rightMargin: 24
-        y: Math.round(opponentDeckStack.y + (opponentDeckStack.height - height) * 0.5)
-        opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
-        z: 22
-        manaColors: arena.opponentManaColors
-        animateFloat: arena.active && arena.animateCard
-        isLightTheme: arena.focusedIsLight
-        mirrored: true
-      }
-
       // ---- 3A. BOTTOM-LEFT CORNER: FAT FACE-DOWN LIBRARY DECK STACK (EXACT MIRROR OF OPPONENT DECK) ----
       LibraryDeckStack {
         id: libraryDeckStack
@@ -789,20 +774,6 @@ Item {
         isLightTheme: arena.focusedIsLight
 
         onClicked: arena.deckStackClicked()
-      }
-
-      // ---- 3B. BOTTOM-LEFT INBOARD: COMPACT FREE-FLOATING CIRCLE OF MANA ORBS ----
-      ManaOrbRing {
-        id: leftWing
-        visible: arena.selectedTheme !== null && arena.manaPoolColors.length > 0
-        anchors.left: libraryDeckStack.right
-        anchors.leftMargin: 24
-        y: Math.round(libraryDeckStack.y + (libraryDeckStack.height - height) * 0.5)
-        z: 25
-        manaColors: arena.manaPoolColors
-        animateFloat: arena.active && arena.animateCard
-        isLightTheme: arena.focusedIsLight
-        mirrored: false
       }
 
       // ---- 4. LOWER-CENTER ALTAR ANCHOR (Close to Hand, Overlapping ~1/4 of Hand Cards!) ----
@@ -872,6 +843,34 @@ Item {
 
         onWallpaperSelected: function(idx) { arena.wallpaperSelected(idx) }
       }
+    }
+
+    // ---- 6. GENTLY ROTATING MANA ORB RINGS AT MIDLINE-BORDER INTERSECTIONS ----
+    // Placed on tablePlane (outside tableSurface's clip) so orbs orbit cleanly across the outer edges.
+    // Left border intersection = Player's theme mana pool; Right border intersection = Opponent's active theme.
+    ManaOrbRing {
+      id: leftWing
+      visible: arena.selectedTheme !== null && arena.manaPoolColors.length > 0
+      x: Math.round(tableSurface.x - width / 2)
+      y: Math.round(tableSurface.y + tableSurface.arenaMidY - height / 2)
+      z: 10
+      manaColors: arena.manaPoolColors
+      animateFloat: arena.active && arena.animateCard
+      isLightTheme: arena.focusedIsLight
+      mirrored: false
+    }
+
+    ManaOrbRing {
+      id: opponentOrbsWing
+      visible: arena.activeTheme !== null && arena.opponentManaColors.length > 0
+      x: Math.round(tableSurface.x + tableSurface.width - width / 2)
+      y: Math.round(tableSurface.y + tableSurface.arenaMidY - height / 2)
+      opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
+      z: 10
+      manaColors: arena.opponentManaColors
+      animateFloat: arena.active && arena.animateCard
+      isLightTheme: arena.focusedIsLight
+      mirrored: true
     }
   }
 }
