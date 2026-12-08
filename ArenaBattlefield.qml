@@ -46,6 +46,7 @@ Item {
 
   // Cast animation state (driven when user applies a theme)
   property bool casting: false
+  property real altarPresence: 1.0
   property real castWaveScale: 0.45
   property real castWaveOpacity: 0.0
   property real castFlashOpacity: 0.0
@@ -113,11 +114,13 @@ Item {
   readonly property int playedCardHeight: Math.round(Math.max(246, Math.min(308, height * 0.54)))
   readonly property int playedCardWidth: Math.round(playedCardHeight / 1.397)
 
-  // Quick GPU-only theme-switch ripple + card-play settle
+  // Screen-space Y of the central Summoning Altar inside `arena` (accounts for 22 deg X-tilt around 0.62*height)
+  readonly property real altarLocalCenterY: playedCardSlot.y + playedCardSlot.height / 2 + 4
+  readonly property real altarCenterY: Math.round(height * 0.62 + (altarLocalCenterY - height * 0.62) * 0.927)
+
+  // Quick GPU-only theme-switch ripple on the Summoning Altar
   property real switchWaveScale: 0.6
   property real switchWaveOpacity: 0.0
-  property real playDropY: 0
-  property real playScale: 1.0
   property string _lastPlayedSlug: ""
 
   onSelectedThemeChanged: {
@@ -137,26 +140,15 @@ Item {
       property: "switchWaveScale"
       from: 0.52
       to: 1.85
-      duration: Commons.Style.duration(190)
-      easing.type: Easing.OutCubic
-    }
-    SequentialAnimation {
-      NumberAnimation { target: arena; property: "switchWaveOpacity"; from: 0.52; to: 0.0; duration: Commons.Style.duration(190); easing.type: Easing.OutCubic }
-    }
-    NumberAnimation {
-      target: arena
-      property: "playDropY"
-      from: 18
-      to: 0
-      duration: Commons.Style.duration(140)
+      duration: Commons.Style.duration(210)
       easing.type: Easing.OutCubic
     }
     NumberAnimation {
       target: arena
-      property: "playScale"
-      from: 0.94
-      to: 1.0
-      duration: Commons.Style.duration(140)
+      property: "switchWaveOpacity"
+      from: 0.50
+      to: 0.0
+      duration: Commons.Style.duration(210)
       easing.type: Easing.OutCubic
     }
   }
@@ -1015,16 +1007,14 @@ Item {
         }
       }
 
-      // ---- CENTRAL PLAYED THEME CARD (Smaller, Closer to Hand, Parallel to Table!) ----
-      // Lives directly inside `tableSurface` so it inherits the exact 22-deg tabletop angle!
+      // ---- CENTRAL ALTAR ANCHOR (Hosts Empty State & Contact Shadow; Card Flies In From Hand!) ----
       Item {
         id: playedCardSlot
         anchors.horizontalCenter: parent.horizontalCenter
         // Seated in the lower-center zone of the battlefield, close to the front keybar & hand
-        y: Math.round(tableSurface.height - 42 - height - Math.max(6, (tableSurface.height - 122 - height) * 0.12) + arena.playDropY + arena.castCardLiftY)
+        y: Math.round(tableSurface.height - 42 - height - Math.max(6, (tableSurface.height - 122 - height) * 0.12))
         width: arena.playedCardWidth
         height: arena.playedCardHeight
-        scale: arena.playScale * arena.castCardScale
         z: 30
 
         Rectangle {
@@ -1051,39 +1041,15 @@ Item {
 
         // Contact shadow flat on the playmat directly under the parallel played card
         Rectangle {
-          visible: arena.selectedTheme !== null
+          visible: arena.selectedTheme !== null && opacity > 0.01
+          opacity: arena.altarPresence
           anchors.horizontalCenter: parent.horizontalCenter
           anchors.bottom: parent.bottom
           anchors.bottomMargin: -8 - (arena.castCardLiftY < 0 ? -arena.castCardLiftY * 0.35 : 0)
-          width: parent.width * (arena.casting ? 0.98 : 0.94)
-          height: parent.height * 0.96
+          width: parent.width * (arena.casting ? 0.98 : 0.92)
+          height: parent.height * 0.95
           radius: 14
-          color: Qt.rgba(0, 0, 0, arena.casting ? 0.56 : 0.42)
-        }
-
-        MtgThemeCard {
-          id: activeCard
-          visible: arena.selectedTheme !== null
-          anchors.fill: parent
-          themeData: arena.selectedTheme
-          deckIndex: arena.selectedIndex
-          deckCount: Math.max(1, arena.filteredThemes.length)
-          isCentered: true
-          isActiveTheme: !!(arena.selectedTheme && arena.selectedTheme.slug === arena.currentThemeSlug)
-          isFavourite: arena.isFavourite
-          wallpaperIndex: arena.wallpaperIndex
-          animateBob: arena.animateCard && !arena.casting
-
-          // Slight dynamic cast-slam pitch relative to the parallel tabletop plane
-          transform: Rotation {
-            origin.x: activeCard.width / 2
-            origin.y: activeCard.height / 2
-            axis { x: 1; y: 0; z: 0 }
-            angle: arena.castTiltExtra
-          }
-
-          onCardClicked: arena.applyRequested()
-          onFavouriteToggled: arena.favouriteToggled()
+          color: Qt.rgba(0, 0, 0, arena.casting ? 0.54 : 0.36)
         }
       }
 

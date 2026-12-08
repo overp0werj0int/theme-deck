@@ -15,6 +15,7 @@ const {
   filterAndSortThemes,
   findSpectrumJumpIndex,
   cardTransform,
+  cardFlightTransform,
   themeMatchesColor,
   pickRandomIndex,
   manaFrameFor,
@@ -116,6 +117,16 @@ assert.equal(left1.x, -right1.x);
 assert.equal(left1.rotY, -right1.rotY);
 assert.equal(left1.rotZ, -right1.rotZ);
 assert.equal(far.visible, false);
+
+// Continuous hand <-> playing table flight arc verification
+const altar = cardFlightTransform(0, 1440, 220, 340, 740);
+const midFlight = cardFlightTransform(0.5, 1440, 220, 340, 740);
+const inHand = cardFlightTransform(1.0, 1440, 220, 340, 740);
+assert.equal(altar.rotX, 22);
+assert.equal(inHand.rotX, 0);
+assert.ok(midFlight.rotX > 0 && midFlight.rotX < 22, "rotX smoothly interpolates");
+assert.ok(midFlight.scale < altar.scale && midFlight.scale > inHand.scale, "scale smoothly interpolates");
+assert.ok(midFlight.centerY < (altar.centerY + inHand.centerY) / 2, "mid-flight arcs upward to clear table lip");
 
 // 5. Random pick avoids current index
 for (let i = 0; i < 20; i++) {

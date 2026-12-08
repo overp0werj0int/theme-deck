@@ -21,6 +21,7 @@ Item {
   property var filteredThemes: []
   property int selectedIndex: 0
   property real visualIndex: 0
+  property int navDirection: 1
 
   // Persisted plugin preferences & state
   property var favourites: []
@@ -62,7 +63,7 @@ Item {
     return selectedTheme.preview || ""
   }
 
-  // ---- Snappy Theme-Synced Arena & Chrome Palette (140ms GPU transitions) ----
+  // ---- Snappy Theme-Synced Arena & Chrome Palette (150ms GPU transitions) ----
   readonly property bool focusedIsLight: !!(selectedTheme && selectedTheme.mode === "light")
 
   property color focusedBg: (selectedTheme && selectedTheme.colors && selectedTheme.colors.background)
@@ -80,13 +81,13 @@ Item {
   property color focusedGreen: (selectedTheme && selectedTheme.colors && selectedTheme.colors.green)
     ? selectedTheme.colors.green : "#69d494"
 
-  Behavior on focusedBg      { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
-  Behavior on focusedSurface { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
-  Behavior on focusedFg      { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
-  Behavior on focusedAccent  { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
-  Behavior on focusedRed     { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
-  Behavior on focusedYellow  { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
-  Behavior on focusedGreen   { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
+  Behavior on focusedBg      { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
+  Behavior on focusedSurface { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
+  Behavior on focusedFg      { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
+  Behavior on focusedAccent  { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
+  Behavior on focusedRed     { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
+  Behavior on focusedYellow  { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
+  Behavior on focusedGreen   { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
 
   readonly property color chromeBg: Qt.rgba(focusedBg.r, focusedBg.g, focusedBg.b, focusedIsLight ? 0.92 : 0.88)
   readonly property color chromeModalBg: Qt.rgba(focusedBg.r, focusedBg.g, focusedBg.b, 0.96)
@@ -101,32 +102,127 @@ Item {
   readonly property color chromeAccentInk: DeckModel.hexToHsl(focusedAccent.toString()).l > 0.55 ? "#12141a" : "#ffffff"
 
   readonly property bool isPeek: activeModal === "peek"
-  readonly property int cardHeight: Math.round(Math.max(296, Math.min(378, root.height * 0.42)))
-  readonly property int cardWidth: Math.round(cardHeight / 1.397)
+  readonly property int handHeight: Math.round(Math.max(176, Math.min(220, root.height * 0.24)))
 
-  // Double-buffered fullscreen background preview with 55ms scrub debounce so rapid wheel/key
-  // flicking never clogs Qt's image decode thread pool with skipped intermediate wallpapers.
+  // ---- Directional Sliding Panoramic Wallpaper Backdrop (Double-Buffered) ----
+  // Slides incoming/outgoing wallpapers smoothly along `navDirection` with oversized
+  // bounds (`+bgSlideDist` per side) so edges never clip or flash black.
   readonly property string bgTargetUrl: DeckModel.fileUrl(activePreviewPath)
+  readonly property real bgSlideDist: Math.round(Math.min(160, Math.max(84, root.width * 0.085)))
   property string bgCommittedUrl: ""
   property string bgSourceA: ""
   property string bgSourceB: ""
   property bool bgShowingA: true
+  property real bgOffsetA: 0
+  property real bgOffsetB: 0
+  property real bgOpacityA: 1
+  property real bgOpacityB: 0
+  property int bgPendingDir: 1
+
+  function startBgSlide(toShowA, dir) {
+    bgSlideAnim.stop()
+    var d = dir >= 0 ? 1 : -1
+    if (Commons.Style.duration(100) === 0) {
+      bgShowingA = toShowA
+      bgOffsetA = 0
+      bgOffsetB = 0
+      bgOpacityA = toShowA ? 1 : 0
+      bgOpacityB = toShowA ? 0 : 1
+      return
+    }
+
+    bgShowingA = toShowA
+    if (toShowA) {
+      // Incoming A enters from +d * dist -> 0; outgoing B exits 0 -> -d * dist
+      bgOffsetA = d * bgSlideDist
+      bgOpacityA = 0
+      slideInAnim.target = root
+      slideInAnim.property = "bgOffsetA"
+      slideInAnim.from = d * bgSlideDist
+      slideInAnim.to = 0
+      fadeInAnim.target = root
+      fadeInAnim.property = "bgOpacityA"
+      fadeInAnim.from = 0
+      fadeInAnim.to = 1
+
+      slideOutAnim.target = root
+      slideOutAnim.property = "bgOffsetB"
+      slideOutAnim.from = bgOffsetB
+      slideOutAnim.to = -d * bgSlideDist
+      fadeOutAnim.target = root
+      fadeOutAnim.property = "bgOpacityB"
+      fadeOutAnim.from = bgOpacityB
+      fadeOutAnim.to = 0
+    } else {
+      // Incoming B enters from +d * dist -> 0; outgoing A exits 0 -> -d * dist
+      bgOffsetB = d * bgSlideDist
+      bgOpacityB = 0
+      slideInAnim.target = root
+      slideInAnim.property = "bgOffsetB"
+      slideInAnim.from = d * bgSlideDist
+      slideInAnim.to = 0
+      fadeInAnim.target = root
+      fadeInAnim.property = "bgOpacityB"
+      fadeInAnim.from = 0
+      fadeInAnim.to = 1
+
+      slideOutAnim.target = root
+      slideOutAnim.property = "bgOffsetA"
+      slideOutAnim.from = bgOffsetA
+      slideOutAnim.to = -d * bgSlideDist
+      fadeOutAnim.target = root
+      fadeOutAnim.property = "bgOpacityA"
+      fadeOutAnim.from = bgOpacityA
+      fadeOutAnim.to = 0
+    }
+    bgSlideAnim.restart()
+  }
+
+  ParallelAnimation {
+    id: bgSlideAnim
+    NumberAnimation {
+      id: slideInAnim
+      duration: Commons.Style.duration(260)
+      easing.type: Easing.Bezier
+      easing.bezierCurve: Commons.Style.easeOut
+    }
+    NumberAnimation {
+      id: fadeInAnim
+      duration: Commons.Style.duration(220)
+      easing.type: Easing.OutCubic
+    }
+    NumberAnimation {
+      id: slideOutAnim
+      duration: Commons.Style.duration(260)
+      easing.type: Easing.Bezier
+      easing.bezierCurve: Commons.Style.easeOut
+    }
+    NumberAnimation {
+      id: fadeOutAnim
+      duration: Commons.Style.duration(220)
+      easing.type: Easing.OutCubic
+    }
+  }
 
   function checkBackgroundReady() {
     if (!bgCommittedUrl) return
     if (bgShowingA && bgImgB.status === Image.Ready && String(bgImgB.source) === bgCommittedUrl) {
-      bgShowingA = false
+      startBgSlide(false, bgPendingDir)
     } else if (!bgShowingA && bgImgA.status === Image.Ready && String(bgImgA.source) === bgCommittedUrl) {
-      bgShowingA = true
+      startBgSlide(true, bgPendingDir)
     }
   }
 
   function commitBackgroundUrl(url) {
     if (!url) return
     bgCommittedUrl = url
+    bgPendingDir = navDirection
     if (!bgSourceA && !bgSourceB) {
       bgSourceA = url
       bgShowingA = true
+      bgOffsetA = 0
+      bgOpacityA = 1
+      bgOpacityB = 0
       return
     }
     if (bgShowingA) {
@@ -141,7 +237,7 @@ Item {
 
   Timer {
     id: bgDebounceTimer
-    interval: 55
+    interval: 35
     repeat: false
     onTriggered: root.commitBackgroundUrl(root.bgTargetUrl)
   }
@@ -155,11 +251,12 @@ Item {
     }
   }
 
-  // Crisp 125ms glide for ultra-responsive keyboard hold and mouse wheel flicks
+  // Smooth continuous flight curve so cards visibly glide out of hand onto the table and back
   Behavior on visualIndex {
     NumberAnimation {
-      duration: Commons.Style.duration(125)
-      easing.type: Easing.OutCubic
+      duration: Commons.Style.duration(185)
+      easing.type: Easing.Bezier
+      easing.bezierCurve: Commons.Style.easeOut
     }
   }
   onSelectedIndexChanged: visualIndex = selectedIndex
@@ -224,6 +321,7 @@ Item {
     }
     var targetIdx = found >= 0 ? found : Math.min(selectedIndex, next.length - 1)
     if (targetIdx < 0) targetIdx = 0
+    if (targetIdx !== selectedIndex) navDirection = targetIdx > selectedIndex ? 1 : -1
     selectedIndex = targetIdx
   }
 
@@ -234,27 +332,34 @@ Item {
     var next = selectedIndex + delta
     if (next < 0) next = 0
     if (next >= n) next = n - 1
-    selectedIndex = next
+    if (next !== selectedIndex) {
+      navDirection = next > selectedIndex ? 1 : -1
+      selectedIndex = next
+    }
   }
 
   function jumpTo(index) {
     if (battlefield.casting) return
     var n = filteredThemes.length
     if (n === 0) return
-    selectedIndex = Math.max(0, Math.min(n - 1, index))
+    var clamped = Math.max(0, Math.min(n - 1, index))
+    if (clamped !== selectedIndex) {
+      navDirection = clamped > selectedIndex ? 1 : -1
+      selectedIndex = clamped
+    }
   }
 
   function jumpRandom() {
     if (battlefield.casting) return
     var n = filteredThemes.length
     if (n <= 1) return
-    selectedIndex = DeckModel.pickRandomIndex(n, selectedIndex)
+    jumpTo(DeckModel.pickRandomIndex(n, selectedIndex))
   }
 
   function jumpSpectrum(normPos) {
     if (battlefield.casting) return
     var idx = DeckModel.findSpectrumJumpIndex(filteredThemes, normPos)
-    if (idx >= 0) selectedIndex = idx
+    if (idx >= 0) jumpTo(idx)
   }
 
   function cycleSortMode() {
@@ -308,6 +413,7 @@ Item {
     if (!selectedTheme) return
     var wps = selectedTheme.wallpapers || []
     if (wps.length <= 1) return
+    navDirection = delta >= 0 ? 1 : -1
     var cur = wallpaperIndices[selectedTheme.slug] || 0
     var nextIdx = ((cur + delta) % wps.length + wps.length) % wps.length
     var copy = Object.assign({}, wallpaperIndices)
@@ -323,7 +429,6 @@ Item {
     return false
   }
 
-  // Kick off omarchy-theme-set IMMEDIATELY while playing the ~300ms card-slam cast animation!
   function applySelectedTheme() {
     if (!selectedTheme || battlefield.casting || applyProc.running) return
     var slug = selectedTheme.slug
@@ -334,7 +439,6 @@ Item {
     currentThemeSlug = slug
     applyBuf = ""
 
-    // Fast path: invoke omarchy-theme-set directly via argv array (zero Python startup latency!)
     if (!customWp && omarchyPath) {
       applyProc.command = [omarchyPath + "/bin/omarchy-theme-set", slug]
     } else {
@@ -345,7 +449,6 @@ Item {
     applyProc.running = true
     applyKillTimer.restart()
 
-    // Play the quick card-onto-table cast animation concurrently with the theme switch
     battlefield.playCastAnimation()
   }
 
@@ -598,18 +701,21 @@ Item {
     if (deleteProc.running) deleteProc.signal(15)
   }
 
-  // Smooth fade-out after card-cast animation finishes
   opacity: dismissingAfterCast ? 0 : 1
   Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(85); easing.type: Easing.OutCubic } }
 
-  // ---- 1. LIVE FULLSCREEN WALLPAPER PREVIEW (Double-Buffered) ----
+  // ---- 1. DIRECTIONAL SLIDING FULLSCREEN WALLPAPER PREVIEW ----
   Rectangle {
     anchors.fill: parent
     color: root.focusedBg
+    clip: true
 
     Image {
       id: bgImgA
-      anchors.fill: parent
+      x: Math.round(-root.bgSlideDist + root.bgOffsetA)
+      y: -12
+      width: parent.width + root.bgSlideDist * 2
+      height: parent.height + 24
       source: root.bgSourceA
       fillMode: root.previewFit === "contain" ? Image.PreserveAspectFit
         : (root.previewFit === "stretch" ? Image.Stretch : Image.PreserveAspectCrop)
@@ -618,14 +724,16 @@ Item {
       smooth: true
       sourceSize.width: Math.min(1920, Math.max(1280, root.width))
       sourceSize.height: Math.min(1200, Math.max(720, root.height))
-      opacity: root.bgShowingA ? 1 : 0
+      opacity: root.bgOpacityA
       onStatusChanged: root.checkBackgroundReady()
-      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(170); easing.type: Easing.OutCubic } }
     }
 
     Image {
       id: bgImgB
-      anchors.fill: parent
+      x: Math.round(-root.bgSlideDist + root.bgOffsetB)
+      y: -12
+      width: parent.width + root.bgSlideDist * 2
+      height: parent.height + 24
       source: root.bgSourceB
       fillMode: root.previewFit === "contain" ? Image.PreserveAspectFit
         : (root.previewFit === "stretch" ? Image.Stretch : Image.PreserveAspectCrop)
@@ -634,9 +742,8 @@ Item {
       smooth: true
       sourceSize.width: Math.min(1920, Math.max(1280, root.width))
       sourceSize.height: Math.min(1200, Math.max(720, root.height))
-      opacity: root.bgShowingA ? 0 : 1
+      opacity: root.bgOpacityB
       onStatusChanged: root.checkBackgroundReady()
-      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(170); easing.type: Easing.OutCubic } }
     }
 
     // Theme-tinted atmospheric veil behind the angled playing table (vanishes in Peek mode)
@@ -690,7 +797,7 @@ Item {
         wheelResetTimer.restart()
         var steps = Math.trunc(wheelAccum / 36)
         if (steps !== 0) {
-          root.step(steps > 0 ? -steps : -steps)
+          root.step(-steps)
           wheelAccum -= steps * 36
         }
       }
@@ -776,14 +883,14 @@ Item {
       }
     }
 
-    // ---- 3. UNIFIED ANGLED 3D MTG ARENA PLAYING TABLE (Includes Topbar & Bottom Keybar!) ----
+    // ---- 3. UNIFIED ANGLED 3D MTG ARENA PLAYING TABLE (Inlaid Topbar & Bottom Keybar) ----
     ArenaBattlefield {
       id: battlefield
       anchors.top: parent.top
       anchors.topMargin: 28
       anchors.horizontalCenter: parent.horizontalCenter
       width: Math.min(parent.width - 72, 1380)
-      height: Math.max(430, parent.height - handStage.height - 46)
+      height: Math.max(430, parent.height - root.handHeight - 44)
       opacity: root.isPeek ? 0 : 1
       visible: opacity > 0.01
       z: 10
@@ -797,6 +904,7 @@ Item {
       isFavourite: !!(root.selectedTheme && root.isFavouriteSlug(root.selectedTheme.slug))
       wallpaperIndex: root.selectedWallpaperIndex
       animateCard: root.animateCard
+      altarPresence: Math.max(0, 1.0 - Math.abs(root.selectedIndex - root.visualIndex) * 2.2)
       loading: root.loading
       isPeek: root.isPeek
       previewFit: root.previewFit
@@ -878,18 +986,19 @@ Item {
       }
     }
 
-    // ---- 4. COMPACT FANNED HAND ALONG THE FOREGROUND ----
+    // ---- 4. UNIFIED CARD FLIGHT LAYER (Hand <-> Central Angled Playing Table) ----
+    // One 15-slot modulo ring buffer continuously arcs cards OUT of the bottom fanned hand
+    // onto the angled Summoning Altar and smoothly back into the hand on arrow / wheel input!
     Item {
-      id: handStage
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      anchors.bottomMargin: 8
-      height: Math.round(root.cardHeight * 0.56) + 12
-      opacity: root.isPeek ? 0 : (battlefield.casting ? 0.35 : 1)
+      id: cardFlightStage
+      anchors.fill: parent
+      opacity: root.isPeek ? 0 : 1
       visible: opacity > 0.01
       z: 20
       Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
+
+      readonly property real altarCenterY: battlefield.y + battlefield.altarCenterY
+      readonly property real handCenterY: root.height - Math.round(root.handHeight * 0.46)
 
       Repeater {
         model: 15
@@ -905,29 +1014,44 @@ Item {
           }
           readonly property bool inRange: slotDeckIndex >= 0 && slotDeckIndex < root.filteredThemes.length
           readonly property real signedOffset: slotDeckIndex - root.visualIndex
-          readonly property var xform: DeckModel.cardTransform(signedOffset, handStage.width, root.cardWidth)
+          readonly property bool isPlayedCard: inRange && slotDeckIndex === root.selectedIndex
+          readonly property bool settledOnAltar: Math.abs(signedOffset) < 0.08
+          readonly property var xform: DeckModel.cardFlightTransform(
+            signedOffset,
+            cardFlightStage.width,
+            battlefield.playedCardWidth,
+            cardFlightStage.altarCenterY,
+            cardFlightStage.handCenterY
+          )
 
-          visible: inRange && xform.visible && Math.abs(signedOffset) > 0.12
+          visible: inRange && xform.visible
           themeData: inRange ? root.filteredThemes[slotDeckIndex] : null
           deckIndex: inRange ? slotDeckIndex : 0
           deckCount: Math.max(1, root.filteredThemes.length)
-          isCentered: false
+          isCentered: isPlayedCard && settledOnAltar
           isActiveTheme: !!(themeData && themeData.slug === root.currentThemeSlug)
           isFavourite: !!(themeData && root.isFavouriteSlug(themeData.slug))
           wallpaperIndex: (themeData && typeof root.wallpaperIndices[themeData.slug] === "number")
             ? root.wallpaperIndices[themeData.slug] : 0
-          animateBob: false
+          animateBob: root.animateCard && isPlayedCard && settledOnAltar && !battlefield.casting
 
-          width: root.cardWidth
-          height: root.cardHeight
-          transformOrigin: Item.Top
-          x: Math.round((handStage.width - width) / 2 + xform.x)
-          y: Math.round(4 + xform.y)
-          scale: xform.scale
-          opacity: xform.opacity
+          width: battlefield.playedCardWidth
+          height: battlefield.playedCardHeight
+          transformOrigin: Item.Center
+
+          x: Math.round(cardFlightStage.width / 2 - width / 2 + xform.x)
+          y: Math.round(xform.centerY - height / 2 + (isPlayedCard ? battlefield.castCardLiftY : 0))
+          scale: xform.scale * (isPlayedCard ? battlefield.castCardScale : 1.0)
+          opacity: (battlefield.casting && !isPlayedCard) ? xform.opacity * 0.35 : xform.opacity
           z: xform.z
 
           transform: [
+            Rotation {
+              origin.x: slotCard.width / 2
+              origin.y: slotCard.height / 2
+              axis { x: 1; y: 0; z: 0 }
+              angle: slotCard.xform.rotX + (slotCard.isPlayedCard ? battlefield.castTiltExtra : 0)
+            },
             Rotation {
               origin.x: slotCard.width / 2
               origin.y: slotCard.height / 2
@@ -936,20 +1060,24 @@ Item {
             },
             Rotation {
               origin.x: slotCard.width / 2
-              origin.y: slotCard.height * 0.9
+              origin.y: slotCard.height * 0.85
               axis { x: 0; y: 0; z: 1 }
               angle: slotCard.xform.rotZ
             }
           ]
 
           onCardClicked: {
-            if (!inRange) return
-            root.jumpTo(slotDeckIndex)
-            keyCatcher.forceActiveFocus()
+            if (!inRange || battlefield.casting) return
+            if (slotDeckIndex === root.selectedIndex) {
+              root.applySelectedTheme()
+            } else {
+              root.jumpTo(slotDeckIndex)
+              keyCatcher.forceActiveFocus()
+            }
           }
 
           onFavouriteToggled: {
-            if (themeData) root.toggleFavourite(themeData.slug)
+            if (themeData && !battlefield.casting) root.toggleFavourite(themeData.slug)
           }
         }
       }

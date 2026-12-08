@@ -425,10 +425,11 @@ function pickRandomIndex(count, currentIndex) {
   return next
 }
 
-// Compact fanned hand layout along the bottom of the MTG Arena tabletop.
-// Unselected cards sit noticeably smaller in a graceful curved fan; offset=0
-// (the currently played card) is promoted onto the central Arena battlefield.
-function cardTransform(offset, deckWidth, cardWidth) {
+// Unified continuous card flight between the foreground fanned hand and the
+// central angled MTG Arena playing table (offset = slotDeckIndex - visualIndex).
+// At offset == 0 the card rests parallel (rotX = 22) on the central altar;
+// as |offset| moves 0 -> 1 it smoothly arcs down into the hand (and vice versa).
+function cardFlightTransform(offset, stageWidth, cardWidth, altarCenterY, handCenterY) {
   var absOff = Math.abs(offset)
   var sign = offset < 0 ? -1 : (offset > 0 ? 1 : 0)
   var maxVisible = 7
@@ -436,43 +437,79 @@ function cardTransform(offset, deckWidth, cardWidth) {
   if (absOff > maxVisible + 0.5) {
     return {
       visible: false,
-      x: sign * deckWidth * 0.58,
-      y: 96,
-      scale: 0.36,
-      rotY: sign * -22,
+      x: sign * stageWidth * 0.58,
+      centerY: handCenterY + 64,
+      scale: 0.42,
+      rotX: 0,
+      rotY: sign * -18,
       rotZ: sign * 12,
       opacity: 0,
       z: 0
     }
   }
 
-  // Tighter spacing sized for compact hand cards (~0.56 -> 0.40 scale) with a center gap for the played card
-  var handCardW = cardWidth * 0.54
-  var baseGap = Math.min(handCardW * 0.72, Math.max(76, (deckWidth * 0.84 - handCardW) / 13.5))
-  var x = 0
-  if (absOff > 0) {
-    var centerGap = handCardW * 0.82
-    var extraSteps = Math.max(0, absOff - 1)
-    var spread = Math.pow(extraSteps, 0.92) * baseGap * 0.84
-    x = sign * (centerGap * Math.min(1, absOff) + spread)
+  // Hand layout geometry (compact fanned cards scaled to ~0.68 -> 0.48 of the played card)
+  var handSlot1Scale = 0.68
+  var handCardW = cardWidth * handSlot1Scale
+  var centerGap = handCardW * 0.86
+  var baseGap = Math.min(handCardW * 0.72, Math.max(72, (stageWidth * 0.86 - handCardW) / 13.0))
+
+  // Compute hand target pose for |offset| >= 1 (evaluated at clampedEff >= 1)
+  var eff = Math.max(1, absOff)
+  var extraSteps = eff - 1
+  var handX = sign * (centerGap + Math.pow(extraSteps, 0.92) * baseGap * 0.86)
+  var handY = handCenterY + Math.pow(eff, 1.32) * 5.2
+  var handScale = Math.max(0.48, handSlot1Scale - extraSteps * 0.032)
+  var handRotY = sign * -Math.min(18, eff * 3.0)
+  var handRotZ = sign * Math.min(11, eff * 1.85)
+  var handOpacity = Math.max(0.40, 0.96 - extraSteps * 0.085)
+
+  if (absOff >= 1) {
+    return {
+      visible: true,
+      x: handX,
+      centerY: handY,
+      scale: handScale,
+      rotX: 0,
+      rotY: handRotY,
+      rotZ: handRotZ,
+      opacity: handOpacity,
+      z: Math.round(110 - absOff * 10)
+    }
   }
 
-  var scale = absOff < 0.01 ? 0.58 : Math.max(0.40, 0.56 - (absOff - 1) * 0.026)
-  var y = absOff < 0.01 ? 8 : (6 + Math.pow(absOff, 1.38) * 5.2)
-  var rotY = sign * -Math.min(20, absOff * 3.8)
-  var rotZ = sign * Math.min(10.5, absOff * 1.9)
-  var opacity = absOff < 0.01 ? 0.0 : Math.max(0.38, 0.94 - (absOff - 1) * 0.09)
-  var z = Math.round(100 - absOff * 10)
+  // Smoothstep blend (0 = on central angled altar, 1 = seated in hand slot +-1)
+  var u = absOff
+  var s = u * u * (3 - 2 * u)
+  // Gentle physical lift arc as the card leaves the hand to clear the front table lip
+  var liftArc = Math.sin(u * Math.PI) * 32
 
   return {
     visible: true,
-    x: x,
-    y: y,
-    scale: scale,
-    rotY: rotY,
-    rotZ: rotZ,
-    opacity: opacity,
-    z: z
+    x: handX * s,
+    centerY: altarCenterY + (handY - altarCenterY) * s - liftArc,
+    scale: 1.0 + (handScale - 1.0) * s,
+    rotX: 22 * (1 - s),
+    rotY: handRotY * s,
+    rotZ: handRotZ * s,
+    opacity: 1.0 + (handOpacity - 1.0) * s,
+    z: Math.round(220 - u * 110)
+  }
+}
+
+// Legacy wrapper retained for symmetry tests
+function cardTransform(offset, deckWidth, cardWidth) {
+  var r = cardFlightTransform(offset, deckWidth, cardWidth, 260, 620)
+  return {
+    visible: r.visible,
+    x: r.x,
+    y: r.centerY - 260,
+    scale: r.scale,
+    rotX: r.rotX,
+    rotY: r.rotY,
+    rotZ: r.rotZ,
+    opacity: r.opacity,
+    z: r.z
   }
 }
 
