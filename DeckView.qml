@@ -49,6 +49,13 @@ Item {
   readonly property var selectedTheme: (filteredThemes && selectedIndex >= 0 && selectedIndex < filteredThemes.length)
     ? filteredThemes[selectedIndex]
     : null
+  readonly property var activeThemeData: {
+    if (!currentThemeSlug || !Array.isArray(allThemes)) return null
+    for (var i = 0; i < allThemes.length; i++) {
+      if (allThemes[i] && allThemes[i].slug === currentThemeSlug) return allThemes[i]
+    }
+    return null
+  }
 
   readonly property int selectedWallpaperIndex: {
     if (!selectedTheme) return 0
@@ -295,7 +302,8 @@ Item {
 
   // ---- Navigation & Deck Actions ----
   function rebuildDeck(preserveSlug) {
-    var keepSlug = preserveSlug || (selectedTheme ? selectedTheme.slug : currentThemeSlug)
+    var keepSlug = preserveSlug || (selectedTheme ? selectedTheme.slug : "")
+    if (keepSlug === currentThemeSlug) keepSlug = ""
     var next = DeckModel.filterAndSortThemes(allThemes, {
       sourceTab: sourceTab,
       modeFilter: modeFilter,
@@ -303,7 +311,8 @@ Item {
       colorFilterHex: colorFilterHex,
       colorTolerance: colorTolerance,
       sortMode: sortMode,
-      favourites: favourites
+      favourites: favourites,
+      excludeSlug: currentThemeSlug
     })
     filteredThemes = next
 
@@ -911,10 +920,12 @@ Item {
 
       strings: strings
       selectedTheme: root.selectedTheme
+      activeTheme: root.activeThemeData
       filteredThemes: root.filteredThemes
       selectedIndex: root.selectedIndex
       currentThemeSlug: root.currentThemeSlug
       isFavourite: !!(root.selectedTheme && root.isFavouriteSlug(root.selectedTheme.slug))
+      activeThemeIsFavourite: !!(root.activeThemeData && root.isFavouriteSlug(root.activeThemeData.slug))
       wallpaperIndex: root.selectedWallpaperIndex
       animateCard: root.animateCard
       altarPresence: Math.max(0, 1.0 - Math.abs(root.selectedIndex - root.visualIndex) * 2.2)
@@ -1105,6 +1116,65 @@ Item {
             if (themeData && !battlefield.casting) root.toggleFavourite(themeData.slug)
           }
         }
+      }
+    }
+
+    // ---- 4B. SCREEN-SPACE CAST BUTTON (Top-Right Screen Corner, No Perspective, Tight Padding) ----
+    Rectangle {
+      id: castButton
+      visible: !root.isPeek && root.selectedTheme !== null
+      anchors.top: parent.top
+      anchors.right: parent.right
+      anchors.topMargin: 18
+      anchors.rightMargin: 22
+      height: 46
+      width: Math.round(castRow.implicitWidth) + 28
+      radius: 23
+      z: 60
+      color: root.focusedAccent
+      border.width: 2
+      border.color: Qt.lighter(root.focusedAccent, 1.25)
+
+      SoftShadow {
+        anchors.fill: parent
+        offset: Qt.vector2d(0, 8)
+        radius: parent.radius
+        blur: 22
+        spread: 1
+        color: Qt.rgba(0, 0, 0, root.focusedIsLight ? 0.30 : 0.54)
+        z: -1
+      }
+
+      Row {
+        id: castRow
+        anchors.centerIn: parent
+        spacing: 8
+
+        PlainText {
+          anchors.verticalCenter: parent.verticalCenter
+          anchors.verticalCenterOffset: 1
+          text: "\u{F0068}"
+          color: root.chromeAccentInk
+          font.family: Commons.Style.font.family
+          font.pixelSize: 19
+        }
+
+        PlainText {
+          anchors.verticalCenter: parent.verticalCenter
+          text: battlefield.casting ? "Casting…" : root.t("action.apply", "Cast")
+          color: root.chromeAccentInk
+          font.family: "Noto Serif"
+          font.pixelSize: 18
+          font.bold: true
+          horizontalAlignment: Text.AlignHCenter
+          verticalAlignment: Text.AlignVCenter
+        }
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.applySelectedTheme()
       }
     }
 

@@ -100,6 +100,10 @@ assert.deepEqual(
   Array.from(filterAndSortThemes(sample, { searchText: "forest" }), (t) => t.slug),
   ["everforest"]
 );
+assert.deepEqual(
+  Array.from(filterAndSortThemes(sample, { sortMode: "name_asc", excludeSlug: "tokyo-night" }), (t) => t.slug),
+  ["everforest", "ivory-day"]
+);
 
 // 3. Color search & spectrum ribbon jump
 assert.equal(themeMatchesColor(sample[1], "#4f82e0", 32), true);

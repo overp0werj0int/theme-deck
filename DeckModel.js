@@ -316,6 +316,7 @@ function filterAndSortThemes(themes, opts) {
   var colorHex = o.colorFilterHex || ""
   var colorTol = o.colorTolerance || 32
   var sortMode = o.sortMode || "name_asc"
+  var excludeSlug = String(o.excludeSlug || "").trim()
   var favSet = Object.create(null)
   if (Array.isArray(o.favourites)) {
     for (var f = 0; f < o.favourites.length; f++) favSet[o.favourites[f]] = true
@@ -325,6 +326,7 @@ function filterAndSortThemes(themes, opts) {
   for (var i = 0; i < themes.length; i++) {
     var t = themes[i]
     if (!t || !t.slug) continue
+    if (excludeSlug && t.slug === excludeSlug) continue
 
     if (tab === "builtin" && t.source !== "builtin") continue
     if (tab === "user" && t.source !== "user" && t.source !== "custom") continue

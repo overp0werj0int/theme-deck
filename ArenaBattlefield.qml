@@ -7,10 +7,12 @@ Item {
 
   property var strings: null
   property var selectedTheme: null
+  property var activeTheme: null
   property var filteredThemes: []
   property int selectedIndex: 0
   property string currentThemeSlug: ""
   property bool isFavourite: false
+  property bool activeThemeIsFavourite: false
   property int wallpaperIndex: 0
   property bool animateCard: true
   property bool loading: false
@@ -116,11 +118,12 @@ Item {
   // Screen-space Y of the lowered card slot inside `arena` (accounts for 22 deg X-tilt around 0.62*height)
   readonly property real altarLocalCenterY: playedCardSlot.y + playedCardSlot.height / 2 + 4
   readonly property real altarCenterY: Math.round(height * 0.62 + (altarLocalCenterY - height * 0.62) * 0.927)
-  // Cast point shifted 1/4 of the arena further toward the center of the playing table
-  readonly property real castPointShift: Math.round(Math.max(90, (tableSurface.height - 114) * 0.25))
-  readonly property real castTargetLiftY: -(Math.round(castPointShift * 0.927) + 34)
+  // Exact screen-space cast landing Y inside our half's summoning altar
+  readonly property real castPointLocalY: altarCenter.y + altarCenter.height / 2 + 4
+  readonly property real castPointScreenY: Math.round(height * 0.62 + (castPointLocalY - height * 0.62) * 0.927)
+  readonly property real castTargetLiftY: castPointScreenY - (altarCenterY + 34)
 
-  readonly property var themeWallpapers: (selectedTheme && Array.isArray(selectedTheme.wallpapers))
+  readonly property var themeWallpapers: (selectedTheme && selectedTheme.wallpapers && selectedTheme.wallpapers.length > 0)
     ? selectedTheme.wallpapers.slice(0, 9) : []
   readonly property var manaPoolColors: (selectedTheme && selectedTheme.colors)
     ? [
@@ -131,6 +134,21 @@ Item {
         selectedTheme.colors.cyan,
         selectedTheme.colors.magenta
       ] : []
+
+  // Opponent's active theme visuals (top half of table, mirrored V/H)
+  readonly property var opponentWallpapers: (activeTheme && activeTheme.wallpapers && activeTheme.wallpapers.length > 0)
+    ? activeTheme.wallpapers.slice(0, 9) : []
+  readonly property var opponentManaColors: (activeTheme && activeTheme.colors)
+    ? [
+        activeTheme.colors.accent,
+        activeTheme.colors.red,
+        activeTheme.colors.yellow,
+        activeTheme.colors.green,
+        activeTheme.colors.cyan,
+        activeTheme.colors.magenta
+      ] : []
+  readonly property color opponentAccent: (activeTheme && activeTheme.colors && activeTheme.colors.accent)
+    ? Qt.color(activeTheme.colors.accent) : arena.focusedAccent
 
   // Quick GPU-only theme-switch ripple on the Summoning Altar
   property real switchWaveScale: 0.6
@@ -214,7 +232,7 @@ Item {
       NumberAnimation {
         target: arena
         property: "castCardScale"
-        to: 0.76
+        to: 0.74
         duration: Commons.Style.duration(235)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: [0.16, 1.0, 0.30, 1.0, 1.0, 1.0]
@@ -323,10 +341,16 @@ Item {
         GradientStop { position: 1.00; color: Qt.rgba(arena.focusedBg.r, arena.focusedBg.g, arena.focusedBg.b, arena.focusedIsLight ? 0.95 : 0.94) }
       }
 
-      // Inner engraved playmat frame border (starts below inlaid top console & keybar)
+      readonly property int arenaTop: 74
+      readonly property int arenaBottom: tableSurface.height - 16
+      readonly property int arenaH: Math.max(200, arenaBottom - arenaTop)
+      readonly property int halfH: Math.round(arenaH / 2)
+      readonly property int arenaMidY: arenaTop + halfH
+
+      // Inner engraved playmat frame border (starts below inlaid top console)
       Rectangle {
         anchors.fill: parent
-        anchors.topMargin: 98
+        anchors.topMargin: tableSurface.arenaTop
         anchors.bottomMargin: 16
         anchors.leftMargin: 18
         anchors.rightMargin: 18
@@ -336,40 +360,120 @@ Item {
         border.color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, arena.focusedIsLight ? 0.34 : 0.30)
       }
 
-      // Battlefield lane lines
+      // Subtle darker tint on opponent's top half so the two territories read cleanly
+      Rectangle {
+        x: 19
+        y: tableSurface.arenaTop + 1
+        width: tableSurface.width - 38
+        height: tableSurface.halfH - 1
+        radius: 9
+        color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.04 : 0.14)
+      }
+
+      // Battlefield vertical lane lines
       Repeater {
         model: [0.16, 0.33, 0.50, 0.67, 0.84]
         delegate: Rectangle {
           required property real modelData
           x: Math.round(tableSurface.width * modelData)
-          y: 98
+          y: tableSurface.arenaTop
           width: 1
-          height: tableSurface.height - 114
+          height: tableSurface.arenaH
           color: Qt.rgba(arena.focusedFg.r, arena.focusedFg.g, arena.focusedFg.b, arena.focusedIsLight ? 0.09 : 0.08)
         }
       }
+      // Quarter-field horizontal lane lines inside opponent half and our half
       Repeater {
-        model: [0.28, 0.58, 0.84]
+        model: [0.25, 0.75]
         delegate: Rectangle {
           required property real modelData
           x: 18
-          y: Math.round(98 + (tableSurface.height - 114) * modelData)
+          y: Math.round(tableSurface.arenaTop + tableSurface.arenaH * modelData)
           width: tableSurface.width - 36
-          height: modelData === 0.58 ? 2 : 1
-          color: modelData === 0.58
-            ? Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, arena.focusedIsLight ? 0.26 : 0.24)
-            : Qt.rgba(arena.focusedFg.r, arena.focusedFg.g, arena.focusedFg.b, arena.focusedIsLight ? 0.09 : 0.08)
+          height: 1
+          color: Qt.rgba(arena.focusedFg.r, arena.focusedFg.g, arena.focusedFg.b, arena.focusedIsLight ? 0.09 : 0.08)
         }
       }
 
-      // ---- CENTRAL SUMMONING ALTAR / CAST POINT (Shifted 1/4 further toward table center) ----
+      // Centerline Battlefield Divider splitting Opponent's Half (top) and Our Half (bottom)
+      Rectangle {
+        id: centerDivider
+        x: 18
+        y: tableSurface.arenaMidY - 1
+        width: tableSurface.width - 36
+        height: 2
+        z: 10
+        gradient: Gradient {
+          orientation: Gradient.Horizontal
+          GradientStop { position: 0.00; color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, 0.14) }
+          GradientStop { position: 0.28; color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, arena.focusedIsLight ? 0.42 : 0.44) }
+          GradientStop { position: 0.50; color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, arena.focusedIsLight ? 0.68 : 0.72) }
+          GradientStop { position: 0.72; color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, arena.focusedIsLight ? 0.42 : 0.44) }
+          GradientStop { position: 1.00; color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, 0.14) }
+        }
+      }
+      Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: tableSurface.arenaMidY - 5
+        width: 10
+        height: 10
+        rotation: 45
+        radius: 2
+        z: 11
+        color: arena.focusedBg
+        border.width: 2
+        border.color: arena.focusedAccent
+      }
+
+      // ---- OPPONENT'S HALF (TOP HALF): ACTIVE THEME SUMMONING CIRCLE ----
+      Item {
+        id: opponentAltar
+        visible: arena.activeTheme !== null
+        readonly property int oppAltarSize: Math.round(Math.min(tableSurface.width * 0.22, tableSurface.halfH * 0.84, 224))
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round(tableSurface.arenaTop + tableSurface.halfH * 0.50 - oppAltarSize / 2)
+        width: oppAltarSize
+        height: oppAltarSize
+        z: 12
+
+        Rectangle {
+          anchors.centerIn: parent
+          width: parent.width * 0.96
+          height: parent.height * 0.96
+          radius: width / 2
+          color: Qt.rgba(arena.opponentAccent.r, arena.opponentAccent.g, arena.opponentAccent.b, arena.focusedIsLight ? 0.12 : 0.16)
+        }
+
+        Rectangle {
+          anchors.centerIn: parent
+          width: parent.width * 0.84
+          height: parent.height * 0.84
+          radius: width / 2
+          color: "transparent"
+          border.width: 2
+          border.color: Qt.rgba(arena.opponentAccent.r, arena.opponentAccent.g, arena.opponentAccent.b, arena.focusedIsLight ? 0.46 : 0.44)
+        }
+
+        Rectangle {
+          anchors.centerIn: parent
+          width: parent.width * 0.62
+          height: parent.height * 0.62
+          radius: width / 2
+          color: "transparent"
+          border.width: 1
+          border.color: Qt.rgba(arena.focusedFg.r, arena.focusedFg.g, arena.focusedFg.b, 0.18)
+        }
+      }
+
+      // ---- OUR HALF (BOTTOM HALF): PLAYER SUMMONING ALTAR / CAST LANDING POINT ----
       Item {
         id: altarCenter
-        readonly property int altarSize: Math.round(Math.min(tableSurface.width * 0.28, (tableSurface.height - 114) * 0.56, 286))
+        readonly property int altarSize: Math.round(Math.min(tableSurface.width * 0.24, tableSurface.halfH * 0.86, 246))
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(playedCardSlot.y + playedCardSlot.height / 2 - height / 2 - arena.castPointShift)
+        y: Math.round(tableSurface.arenaMidY + tableSurface.halfH * 0.44 - altarSize / 2)
         width: altarSize
         height: altarSize
+        z: 12
 
         Rectangle {
           anchors.centerIn: parent
@@ -861,103 +965,236 @@ Item {
           needleBorder: arena.focusedBg
           onJumpRequested: function(pos) { arena.spectrumJumpRequested(pos) }
         }
+      }
 
-        // Inlaid Keyboard Help Line (moved to the top of the playing table!)
-        Rectangle {
-          id: inlaidKeyBar
+      // ---- 2A. OPPONENT'S HALF (TOP-CENTER): ACTIVE THEME CARD FLOATING IN REVERSE DIRECTION ----
+      Item {
+        id: opponentCardHolder
+        visible: arena.activeTheme !== null
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round(tableSurface.arenaTop + tableSurface.halfH * 0.50 - height / 2)
+        width: arena.playedCardWidth
+        height: arena.playedCardHeight
+        scale: Math.min(0.74, (tableSurface.halfH - 22) / Math.max(1, arena.playedCardHeight))
+        z: 24
+
+        property real oppFloatY: 0
+        SequentialAnimation on oppFloatY {
+          running: arena.animateCard && arena.visible && arena.activeTheme !== null && Commons.Style.duration(100) > 0
+          loops: Animation.Infinite
+          NumberAnimation { from: 0; to: -4; duration: 2400; easing.type: Easing.InOutSine }
+          NumberAnimation { from: -4; to: 0; duration: 2400; easing.type: Easing.InOutSine }
+        }
+
+        // Consistent downward-cast blurred shadow (not rotated 180 deg)
+        SoftShadow {
+          anchors.fill: parent
+          offset: Qt.vector2d(0, 14 - opponentCardHolder.oppFloatY * 0.5)
+          radius: 13
+          blur: 28
+          spread: 1
+          color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.34 : 0.60)
+        }
+
+        MtgThemeCard {
+          x: 0
+          y: opponentCardHolder.oppFloatY
           width: parent.width
-          height: 20
-          radius: 5
-          color: Qt.rgba(arena.focusedBg.r, arena.focusedBg.g, arena.focusedBg.b, arena.focusedIsLight ? 0.64 : 0.64)
-          border.width: 1
-          border.color: Qt.rgba(arena.focusedFg.r, arena.focusedFg.g, arena.focusedFg.b, 0.12)
+          height: parent.height
+          rotation: 180
+          themeData: arena.activeTheme
+          deckIndex: 0
+          deckCount: Math.max(1, arena.filteredThemes.length + 1)
+          isCentered: true
+          isActiveTheme: true
+          isFavourite: arena.activeThemeIsFavourite
+          wallpaperIndex: 0
+          animateBob: false
+          showShadow: false
+        }
+      }
 
-          PlainText {
-            anchors.centerIn: parent
-            width: parent.width - 16
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            text: arena.t("deck.hints", "←/→ Browse · ↑/↓ Jump 5 · Enter Cast · Space Peek · W Wallpaper · F Fav · S Sort · R Random · C Color · N Forge · / Search · Esc Close")
-            color: arena.chromeMuted
-            font.family: Commons.Style.font.family
-            font.pixelSize: 10
+      // ---- 2B. OPPONENT'S HALF (TOP-LEFT): SMALLER MIRRORED BORDERLESS WALLPAPERS GRID ----
+      Column {
+        id: opponentWallpapersWing
+        visible: arena.activeTheme !== null && arena.opponentWallpapers.length > 0
+        anchors.left: parent.left
+        anchors.leftMargin: 38
+        y: tableSurface.arenaTop + 20
+        width: Math.min(256, Math.round(tableSurface.width * 0.20))
+        spacing: 8
+        z: 22
+
+        property real floatY: 0
+        SequentialAnimation on floatY {
+          running: arena.animateCard && arena.visible && arena.activeTheme !== null && Commons.Style.duration(100) > 0
+          loops: Animation.Infinite
+          NumberAnimation { from: -3; to: 0; duration: 2500; easing.type: Easing.InOutSine }
+          NumberAnimation { from: 0; to: -3; duration: 2500; easing.type: Easing.InOutSine }
+        }
+
+        readonly property int wpCount: arena.opponentWallpapers.length
+        readonly property int gridCols: wpCount <= 1 ? 1 : (wpCount <= 4 ? 2 : 3)
+        readonly property int tileGap: 9
+        readonly property int tileWidth: Math.floor((width - (gridCols - 1) * tileGap) / gridCols)
+        readonly property int tileHeight: Math.round(tileWidth * 0.62)
+
+        Grid {
+          anchors.left: parent.left
+          columns: opponentWallpapersWing.gridCols
+          columnSpacing: opponentWallpapersWing.tileGap
+          rowSpacing: opponentWallpapersWing.tileGap
+
+          Repeater {
+            model: arena.opponentWallpapers
+            delegate: Item {
+              id: oppWpCard
+              required property var modelData
+              required property int index
+              readonly property bool isElevated: index === 0
+
+              width: opponentWallpapersWing.tileWidth
+              height: opponentWallpapersWing.tileHeight
+              z: isElevated ? 10 : 1
+
+              SoftShadow {
+                anchors.centerIn: parent
+                width: parent.width * (oppWpCard.isElevated ? 0.96 : 0.90)
+                height: parent.height * (oppWpCard.isElevated ? 0.90 : 0.86)
+                offset: Qt.vector2d(0, oppWpCard.isElevated ? (8 - opponentWallpapersWing.floatY * 0.4) : 3)
+                radius: 3
+                blur: oppWpCard.isElevated ? 22 : 10
+                spread: -1
+                color: Qt.rgba(0, 0, 0, oppWpCard.isElevated
+                  ? (arena.focusedIsLight ? 0.28 : 0.64)
+                  : (arena.focusedIsLight ? 0.14 : 0.36))
+              }
+
+              Item {
+                x: 0
+                y: oppWpCard.isElevated ? (-7 + opponentWallpapersWing.floatY) : (opponentWallpapersWing.floatY * 0.25)
+                width: parent.width
+                height: parent.height
+                scale: oppWpCard.isElevated ? 1.07 : 0.96
+
+                Image {
+                  anchors.fill: parent
+                  source: DeckModel.fileUrl(modelData)
+                  fillMode: Image.PreserveAspectCrop
+                  clip: true
+                  asynchronous: true
+                  cache: true
+                  smooth: true
+                  sourceSize.width: 240
+                  sourceSize.height: 150
+                  opacity: oppWpCard.isElevated ? 1.0 : 0.78
+                }
+              }
+            }
           }
         }
       }
 
-      // ---- 2. MIDDLE-TOP CAST BUTTON (Centered above the Battlefield, no "Theme" word!) ----
-      Rectangle {
-        id: castButton
-        visible: arena.selectedTheme !== null
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(horizonRail.y + horizonRail.height + 16)
-        width: 196
-        height: 46
-        radius: 23
-        z: 38
-        readonly property bool isCurrent: !!(arena.selectedTheme && arena.selectedTheme.slug === arena.currentThemeSlug)
-        color: isCurrent
-          ? Qt.rgba(arena.focusedGreen.r, arena.focusedGreen.g, arena.focusedGreen.b, 0.28)
-          : arena.focusedAccent
-        border.width: 2
-        border.color: isCurrent ? arena.focusedGreen : Qt.lighter(arena.focusedAccent, 1.28)
+      // ---- 2C. OPPONENT'S HALF (TOP-RIGHT): SMALLER MIRRORED FLOATING MANA ORBS ----
+      Item {
+        id: opponentOrbsWing
+        visible: arena.activeTheme !== null && arena.opponentManaColors.length > 0
+        anchors.right: parent.right
+        anchors.rightMargin: 44
+        y: tableSurface.arenaTop + 16
+        width: 138
+        height: 138
+        z: 22
 
-        // Soft blurred elevation shadow beneath Cast button
-        SoftShadow {
-          anchors.fill: parent
-          offset: Qt.vector2d(0, 7)
-          radius: parent.radius
-          blur: 20
-          spread: 1
-          color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.28 : 0.48)
-          z: -1
+        property real floatY: 0
+        SequentialAnimation on floatY {
+          running: arena.animateCard && arena.visible && arena.activeTheme !== null && Commons.Style.duration(100) > 0
+          loops: Animation.Infinite
+          NumberAnimation { from: -4; to: 0; duration: 2300; easing.type: Easing.InOutSine }
+          NumberAnimation { from: 0; to: -4; duration: 2300; easing.type: Easing.InOutSine }
         }
 
-        Rectangle {
-          anchors.top: parent.top
-          anchors.left: parent.left
-          anchors.right: parent.right
-          anchors.topMargin: 2
-          anchors.leftMargin: 18
-          anchors.rightMargin: 18
-          height: 2
-          radius: 1
-          color: Qt.rgba(1, 1, 1, 0.35)
-        }
+        Item {
+          id: oppManaRingDisk
+          anchors.horizontalCenter: parent.horizontalCenter
+          y: opponentOrbsWing.floatY
+          width: 138
+          height: 138
 
-        Column {
-          anchors.centerIn: parent
-          spacing: 1
+          transform: [
+            Rotation {
+              origin.x: oppManaRingDisk.width / 2
+              origin.y: oppManaRingDisk.height / 2
+              axis { x: 1; y: 0; z: 0 }
+              angle: 30
+            },
+            Rotation {
+              origin.x: oppManaRingDisk.width / 2
+              origin.y: oppManaRingDisk.height / 2
+              axis { x: 0; y: 1; z: 0 }
+              angle: -14
+            },
+            Rotation {
+              origin.x: oppManaRingDisk.width / 2
+              origin.y: oppManaRingDisk.height / 2
+              axis { x: 0; y: 0; z: 1 }
+              angle: 8
+            }
+          ]
 
-          PlainText {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: arena.casting
-              ? ("\u{F0068}  Casting…")
-              : (castButton.isCurrent
-                  ? ("✓  " + arena.t("action.applied", "Active"))
-                  : ("\u{F0068}  " + arena.t("action.apply", "Cast")))
-            color: castButton.isCurrent ? arena.chromeFg : arena.chromeAccentInk
-            font.family: "Noto Serif"
-            font.pixelSize: 15
-            font.bold: true
+          Repeater {
+            model: arena.opponentManaColors
+            delegate: Item {
+              required property var modelData
+              required property int index
+              // Mirrored V/H around the circle (+90 deg instead of -90 deg)
+              readonly property real angleRad: (index * 60 + 90) * Math.PI / 180
+              readonly property real orbitR: 48
+              width: 26
+              height: 26
+              x: Math.round(oppManaRingDisk.width / 2 + Math.cos(angleRad) * orbitR - width / 2)
+              y: Math.round(oppManaRingDisk.height / 2 + Math.sin(angleRad) * orbitR - height / 2)
+
+              SoftShadow {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: parent.height - 6 - opponentOrbsWing.floatY * 0.65
+                width: 20
+                height: 12
+                offset: Qt.vector2d(0, 3)
+                radius: 6
+                blur: 11
+                spread: 1
+                color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.24 : 0.52)
+              }
+
+              SoftShadow {
+                anchors.fill: parent
+                offset: Qt.vector2d(0, 0)
+                radius: 13
+                blur: 12
+                spread: 1
+                color: Qt.rgba(Qt.color(modelData).r, Qt.color(modelData).g, Qt.color(modelData).b, arena.focusedIsLight ? 0.30 : 0.44)
+              }
+
+              Rectangle {
+                anchors.fill: parent
+                radius: 13
+                color: modelData
+                border.width: 2
+                border.color: Qt.darker(modelData, 1.45)
+
+                Rectangle {
+                  anchors.top: parent.top
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  anchors.topMargin: 3
+                  width: 12
+                  height: 5
+                  radius: 2.5
+                  color: Qt.rgba(1, 1, 1, 0.44)
+                }
+              }
+            }
           }
-
-          PlainText {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: arena.casting ? "APPLYING" : (castButton.isCurrent ? "ENTER TO RE-CAST" : "PRESS ENTER")
-            color: castButton.isCurrent
-              ? arena.chromeMuted
-              : Qt.rgba(arena.chromeAccentInk.r, arena.chromeAccentInk.g, arena.chromeAccentInk.b, 0.72)
-            font.family: Commons.Style.font.family
-            font.pixelSize: 9
-            font.letterSpacing: 1.0
-          }
-        }
-
-        MouseArea {
-          anchors.fill: parent
-          cursorShape: Qt.PointingHandCursor
-          onClicked: arena.applyRequested()
         }
       }
 
@@ -1190,6 +1427,7 @@ Item {
                   anchors.fill: parent
                   source: DeckModel.fileUrl(modelData)
                   fillMode: Image.PreserveAspectCrop
+                  clip: true
                   asynchronous: true
                   cache: true
                   smooth: true

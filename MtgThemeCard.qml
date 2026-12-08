@@ -14,6 +14,7 @@ Item {
   property bool isFavourite: false
   property int wallpaperIndex: 0
   property bool animateBob: true
+  property bool showShadow: true
 
   signal cardClicked()
   signal favouriteToggled()
@@ -124,6 +125,7 @@ Item {
 
   // Soft blurred drop shadow
   SoftShadow {
+    visible: card.showShadow
     x: 0
     y: card.bobOffset
     width: card.width
