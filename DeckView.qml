@@ -1131,7 +1131,7 @@ Item {
 
           x: (deckOriginX + (targetCenterX - deckOriginX) * dealS) - width / 2
           y: (deckOriginY + (targetCenterY - deckOriginY) * dealS - dealArc) - height / 2
-          scale: (0.58 + (xform.scale - 0.58) * dealS) * (isPlayedCard ? battlefield.castCardScale : 1.0)
+          scale: (battlefield.deckStackScreenScale + (xform.scale - battlefield.deckStackScreenScale) * dealS) * (isPlayedCard ? battlefield.castCardScale : 1.0)
           opacity: (isPlayedCard ? xform.opacity : (xform.opacity * cardFlightStage.castDimFactor))
             * (root.dealProgress >= 0.999 ? 1.0 : Math.min(1.0, rawDeal * 5.0))
           z: root.dealing
@@ -1145,7 +1145,7 @@ Item {
               origin.x: slotCard.width / 2
               origin.y: slotCard.height / 2
               axis { x: 1; y: 0; z: 0 }
-              angle: slotCard.xform.rotX + (slotCard.isPlayedCard ? battlefield.castTiltExtra : 0)
+              angle: battlefield.tableTiltDeg * (1 - slotCard.dealS) + slotCard.xform.rotX + (slotCard.isPlayedCard ? battlefield.castTiltExtra : 0)
             },
             Rotation {
               origin.x: slotCard.width / 2

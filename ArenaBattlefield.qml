@@ -112,19 +112,45 @@ Item {
   readonly property int playedCardHeight: Math.round(Math.max(246, Math.min(300, height * 0.44)))
   readonly property int playedCardWidth: Math.round(playedCardHeight / 1.397)
 
-  // Screen-space Y of the lowered card slot inside `arena` (accounts for 22 deg X-tilt around 0.62*height)
+  // Standard physical card size on the tilted table plane (anchored to Opponent's card on the table).
+  // Every card lying on the table (opponent card, both decks, both landscape wallpaper wings, cast landing)
+  // uses this exact real-world size; Qt Quick's 22° X-tilt Rotation provides uniform 3D perspective.
+  readonly property real tableTiltDeg: 22
+  readonly property real tableTiltSin: 0.3746066
+  readonly property real tableTiltCos: 0.9271839
+  readonly property real tableOriginY: height * 0.62
+  readonly property real tableCardScale: Math.min(0.74, (tableSurface.halfH - 22) / Math.max(1, arena.playedCardHeight))
+  readonly property int tableCardWidth: Math.round(playedCardWidth * tableCardScale)
+  readonly property int tableCardHeight: Math.round(playedCardHeight * tableCardScale)
+
+  function projectTableScale(localY) {
+    var dy = localY - arena.tableOriginY
+    return 1024.0 / Math.max(256.0, 1024.0 - dy * arena.tableTiltSin)
+  }
+  function projectTableX(localX, localY) {
+    var ox = arena.width / 2
+    return Math.round(ox + (localX - ox) * projectTableScale(localY))
+  }
+  function projectTableY(localY) {
+    var dy = localY - arena.tableOriginY
+    return Math.round(arena.tableOriginY + dy * arena.tableTiltCos * projectTableScale(localY))
+  }
+
+  // Screen-space Y of the lowered card slot inside `arena` (exact 22° perspective projection)
   readonly property real altarLocalCenterY: playedCardSlot.y + playedCardSlot.height / 2 + 4
-  readonly property real altarCenterY: Math.round(height * 0.62 + (altarLocalCenterY - height * 0.62) * 0.927)
-  // Exact screen-space cast landing Y inside our half's summoning altar
+  readonly property real altarCenterY: projectTableY(altarLocalCenterY)
+  // Exact screen-space cast landing Y & perspective-matched scale inside our half's summoning altar
   readonly property real castPointLocalY: altarCenter.y + altarCenter.height / 2 + 4
-  readonly property real castPointScreenY: Math.round(height * 0.62 + (castPointLocalY - height * 0.62) * 0.927)
+  readonly property real castPointScreenY: projectTableY(castPointLocalY)
+  readonly property real castLandingScale: tableCardScale * projectTableScale(castPointLocalY)
   readonly property real castTargetLiftY: castPointScreenY - (altarCenterY + 34)
 
-  // Screen-space center of the top card of the bottom-left Library Deck Stack (origin for dealing cards!)
+  // Screen-space center & scale of the top card of the bottom-left Library Deck Stack (deal origin!)
   readonly property real deckStackLocalX: libraryDeckStack.x + libraryDeckStack.width / 2 + 4
   readonly property real deckStackLocalY: libraryDeckStack.y + libraryDeckStack.height / 2 + 4 - libraryDeckStack.stackThicknessPx
-  readonly property real deckStackScreenX: deckStackLocalX
-  readonly property real deckStackScreenY: Math.round(height * 0.62 + (deckStackLocalY - height * 0.62) * 0.927)
+  readonly property real deckStackScreenX: projectTableX(deckStackLocalX, deckStackLocalY)
+  readonly property real deckStackScreenY: projectTableY(deckStackLocalY)
+  readonly property real deckStackScreenScale: tableCardScale * projectTableScale(deckStackLocalY)
 
   readonly property var themeWallpapers: (selectedTheme && selectedTheme.wallpapers && selectedTheme.wallpapers.length > 0)
     ? selectedTheme.wallpapers.slice(0, 9) : []
@@ -236,7 +262,7 @@ Item {
       NumberAnimation {
         target: arena
         property: "castCardScale"
-        to: 0.74
+        to: arena.castLandingScale
         duration: Commons.Style.duration(235)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: [0.16, 1.0, 0.30, 1.0, 1.0, 1.0]
@@ -244,7 +270,7 @@ Item {
       NumberAnimation {
         target: arena
         property: "castTiltExtra"
-        to: 22
+        to: arena.tableTiltDeg
         duration: Commons.Style.duration(235)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: [0.16, 1.0, 0.30, 1.0, 1.0, 1.0]
@@ -563,7 +589,7 @@ Item {
         y: Math.round(tableSurface.arenaTop + tableSurface.halfH * 0.50 - height / 2 - arena.oppDissolveProgress * 18)
         width: arena.playedCardWidth
         height: arena.playedCardHeight
-        scale: Math.min(0.74, (tableSurface.halfH - 22) / Math.max(1, arena.playedCardHeight)) * (1.0 + arena.oppDissolveProgress * 0.06)
+        scale: arena.tableCardScale * (1.0 + arena.oppDissolveProgress * 0.06)
         z: 24
 
         property real oppFloatY: 0
@@ -683,15 +709,15 @@ Item {
         }
       }
 
-      // ---- 2B. OPPONENT'S HALF (TOP-LEFT): FIXED-SIZE LANDSCAPE WALLPAPER CARDS (STACKS WHEN > QUARTER) ----
+      // ---- 2B. OPPONENT'S HALF (TOP-LEFT): REAL-SIZE LANDSCAPE WALLPAPER CARDS (STACKS WHEN > QUARTER) ----
       WallpaperDeckWing {
         id: opponentWallpapersWing
         visible: arena.activeTheme !== null && arena.opponentWallpapers.length > 0
         anchors.left: parent.left
-        anchors.leftMargin: 36
+        anchors.leftMargin: 34
         y: tableSurface.arenaTop + 20
         opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
-        z: isUnstackedNow ? 52 : 22
+        z: isUnstackedNow ? 58 : 22
 
         themeData: arena.activeTheme
         wallpapers: arena.opponentWallpapers
@@ -700,32 +726,57 @@ Item {
         animateFloat: arena.animateCard
         isLightTheme: arena.focusedIsLight
 
-        cardWidth: 102
-        cardHeight: 68
-        cardGap: 8
-        outerPad: 4
-        sectionPad: 4
-        outerRadius: 8
-        innerRadius: 5
-        artRadius: 3.5
-        decodeWidth: 240
-        decodeHeight: 150
+        cardWidth: arena.tableCardHeight
+        cardHeight: arena.tableCardWidth
+        cardGap: 12
+        outerPad: Math.max(4, Math.round(8 * arena.tableCardScale))
+        sectionPad: Math.max(4, Math.round(6 * arena.tableCardScale))
+        outerRadius: Math.round(13 * arena.tableCardScale)
+        innerRadius: Math.round(9 * arena.tableCardScale)
+        artRadius: Math.round(7 * arena.tableCardScale)
+        decodeWidth: 440
+        decodeHeight: 320
 
-        quarterWidth: Math.min(326, Math.round(tableSurface.width * 0.245))
-        quarterHeight: Math.max(68, Math.round((tableSurface.halfH - 64) * 0.78))
-        maxExpandWidth: Math.max(quarterWidth, Math.round(tableSurface.width * 0.5 - arena.playedCardWidth * 0.40 - 52))
-        maxExpandHeight: Math.max(quarterHeight, tableSurface.arenaH - 120)
+        quarterWidth: Math.min(arena.tableCardHeight * 2 + 28, Math.round(tableSurface.width * 0.355))
+        quarterHeight: Math.max(arena.tableCardWidth, tableSurface.halfH - 42)
+        maxExpandWidth: Math.max(quarterWidth, Math.round(tableSurface.width * 0.5 - arena.playedCardWidth * 0.5 - 48))
+        maxExpandHeight: Math.max(quarterHeight, tableSurface.arenaH - 42)
+        anchorBottom: false
       }
 
-      // ---- 2C. OPPONENT'S HALF (TOP-RIGHT): SMALLER MIRRORED FLOATING MANA ORBS ----
+      // ---- 2C. OPPONENT'S HALF (TOP-RIGHT CORNER): FACE-DOWN OPPONENT LIBRARY DECK (SAME REAL CARD SIZE) ----
+      LibraryDeckStack {
+        id: opponentDeckStack
+        visible: arena.activeTheme !== null
+        anchors.right: parent.right
+        anchors.rightMargin: 34
+        y: Math.round(tableSurface.arenaTop + Math.max(24, (tableSurface.halfH - height) * 0.52))
+        width: arena.tableCardWidth
+        height: arena.tableCardHeight
+        opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
+        z: 26
+
+        cardCount: Math.max(12, arena.filteredThemes.length)
+        dealProgress: 1.0
+        interactive: false
+        upsideDown: true
+        xStackSign: 1
+        showCountBadge: false
+        accentColor: arena.opponentAccent
+        bgColor: (arena.activeTheme && arena.activeTheme.colors) ? arena.activeTheme.colors.background : arena.focusedBg
+        surfaceColor: (arena.activeTheme && arena.activeTheme.colors) ? arena.activeTheme.colors.surface : arena.focusedSurface
+        isLightTheme: arena.focusedIsLight
+      }
+
+      // ---- 2D. OPPONENT'S HALF (TOP-RIGHT INBOARD): COMPACT FLOATING MANA ORBS ----
       Item {
         id: opponentOrbsWing
         visible: arena.activeTheme !== null && arena.opponentManaColors.length > 0
-        anchors.right: parent.right
-        anchors.rightMargin: 44
-        y: tableSurface.arenaTop + 16
-        width: 138
-        height: 138
+        anchors.right: opponentDeckStack.left
+        anchors.rightMargin: 24
+        y: Math.round(opponentDeckStack.y + (opponentDeckStack.height - height) * 0.5)
+        width: 112
+        height: 112
         opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
         z: 22
 
@@ -741,15 +792,15 @@ Item {
           id: oppManaRingDisk
           anchors.horizontalCenter: parent.horizontalCenter
           y: opponentOrbsWing.floatY
-          width: 138
-          height: 138
+          width: parent.width
+          height: parent.height
 
           transform: [
             Rotation {
               origin.x: oppManaRingDisk.width / 2
               origin.y: oppManaRingDisk.height / 2
               axis { x: 1; y: 0; z: 0 }
-              angle: 30
+              angle: 28
             },
             Rotation {
               origin.x: oppManaRingDisk.width / 2
@@ -772,20 +823,20 @@ Item {
               required property int index
               // Mirrored V/H around the circle (+90 deg instead of -90 deg)
               readonly property real angleRad: (index * 60 + 90) * Math.PI / 180
-              readonly property real orbitR: 48
-              width: 26
-              height: 26
+              readonly property real orbitR: 38
+              width: 22
+              height: 22
               x: Math.round(oppManaRingDisk.width / 2 + Math.cos(angleRad) * orbitR - width / 2)
               y: Math.round(oppManaRingDisk.height / 2 + Math.sin(angleRad) * orbitR - height / 2)
 
               SoftShadow {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height - 6 - opponentOrbsWing.floatY * 0.65
-                width: 20
-                height: 12
+                y: parent.height - 5 - opponentOrbsWing.floatY * 0.65
+                width: 18
+                height: 10
                 offset: Qt.vector2d(0, 3)
-                radius: 6
-                blur: 11
+                radius: 5
+                blur: 10
                 spread: 1
                 color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.24 : 0.52)
               }
@@ -793,26 +844,26 @@ Item {
               SoftShadow {
                 anchors.fill: parent
                 offset: Qt.vector2d(0, 0)
-                radius: 13
-                blur: 12
+                radius: 11
+                blur: 11
                 spread: 1
                 color: Qt.rgba(Qt.color(modelData).r, Qt.color(modelData).g, Qt.color(modelData).b, arena.focusedIsLight ? 0.30 : 0.44)
               }
 
               Rectangle {
                 anchors.fill: parent
-                radius: 13
+                radius: 11
                 color: modelData
-                border.width: 2
+                border.width: 1.5
                 border.color: Qt.darker(modelData, 1.45)
 
                 Rectangle {
                   anchors.top: parent.top
                   anchors.horizontalCenter: parent.horizontalCenter
-                  anchors.topMargin: 3
-                  width: 12
-                  height: 5
-                  radius: 2.5
+                  anchors.topMargin: 2.5
+                  width: 10
+                  height: 4
+                  radius: 2
                   color: Qt.rgba(1, 1, 1, 0.44)
                 }
               }
@@ -821,129 +872,40 @@ Item {
         }
       }
 
-      // ---- 3A. BOTTOM-LEFT CORNER: FAT FACE-DOWN LIBRARY DECK STACK (Clickable -> Deck Box Overlay) ----
-      Item {
+      // ---- 3A. BOTTOM-LEFT CORNER: FAT FACE-DOWN LIBRARY DECK STACK (SAME REAL CARD SIZE, CLICKABLE) ----
+      LibraryDeckStack {
         id: libraryDeckStack
         anchors.left: parent.left
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 36
-        anchors.bottomMargin: 32
-        width: 124
-        height: 174
+        anchors.leftMargin: 34
+        anchors.bottomMargin: 28
+        width: arena.tableCardWidth
+        height: arena.tableCardHeight
         z: 28
 
-        // Fat deck thins smoothly as cards deal into hand, never reaching zero (18 -> 10 cards thick)
-        readonly property int maxLayers: 18
-        readonly property int minLayers: Math.max(8, Math.min(11, Math.max(8, Math.round(arena.filteredThemes.length / 8))))
-        readonly property real visibleLayers: maxLayers - (maxLayers - minLayers) * Math.max(0, Math.min(1, arena.dealProgress))
-        readonly property real layerStep: 1.6
-        readonly property real stackThicknessPx: visibleLayers * layerStep
-        property real hoverLift: deckArea.containsMouse ? -6 : 0
+        cardCount: arena.filteredThemes.length
+        dealProgress: arena.dealProgress
+        interactive: true
+        upsideDown: false
+        xStackSign: -1
+        showCountBadge: true
+        accentColor: arena.focusedAccent
+        bgColor: arena.focusedBg
+        surfaceColor: arena.focusedSurface
+        isLightTheme: arena.focusedIsLight
 
-        Behavior on hoverLift { NumberAnimation { duration: Commons.Style.duration(160); easing.type: Easing.OutCubic } }
-
-        // Deep grounded blurred shadow under the fat deck stack
-        SoftShadow {
-          anchors.fill: parent
-          offset: Qt.vector2d(4, 14)
-          radius: 9
-          blur: 28
-          spread: 2
-          color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.36 : 0.68)
-        }
-
-        // Physical stacked card-stock slices giving authentic fat deck thickness
-        Repeater {
-          model: 18
-          delegate: Rectangle {
-            required property int index
-            visible: index < Math.ceil(libraryDeckStack.visibleLayers)
-            x: Math.round(-index * 0.25)
-            y: Math.round(-index * libraryDeckStack.layerStep + libraryDeckStack.hoverLift * (index / 18.0) * 0.45)
-            width: libraryDeckStack.width
-            height: libraryDeckStack.height
-            radius: 8
-            antialiasing: true
-            color: (index % 2 === 0) ? "#1b1822" : "#2b2530"
-            border.width: 1
-            border.color: (index % 3 === 0)
-              ? Qt.rgba(0.86, 0.78, 0.62, 0.34)
-              : Qt.rgba(0.55, 0.50, 0.44, 0.22)
-          }
-        }
-
-        // Subtle golden hover aura behind the top card
-        SoftShadow {
-          visible: deckArea.containsMouse
-          x: Math.round(-libraryDeckStack.visibleLayers * 0.25)
-          y: Math.round(-libraryDeckStack.stackThicknessPx + libraryDeckStack.hoverLift)
-          width: parent.width
-          height: parent.height
-          offset: Qt.vector2d(0, 2)
-          radius: 9
-          blur: 22
-          spread: 2
-          color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, 0.55)
-        }
-
-        // Top face-down card with ornate Omarchy Themes card back
-        DeckCardBack {
-          id: topDeckCard
-          x: Math.round(-libraryDeckStack.visibleLayers * 0.25)
-          y: Math.round(-libraryDeckStack.stackThicknessPx + libraryDeckStack.hoverLift)
-          width: parent.width
-          height: parent.height
-          accentColor: arena.focusedAccent
-          bgColor: arena.focusedBg
-          surfaceColor: arena.focusedSurface
-        }
-
-        // Compact deck count pill nestled at bottom-right of the deck stack
-        Rectangle {
-          anchors.right: topDeckCard.right
-          anchors.bottom: topDeckCard.bottom
-          anchors.margins: 7
-          height: 18
-          width: Math.round(stackCntTxt.implicitWidth) + 12
-          radius: 9
-          color: Qt.rgba(0.06, 0.05, 0.09, 0.88)
-          border.width: 1
-          border.color: deckArea.containsMouse ? arena.focusedAccent : "#caa255"
-
-          PlainText {
-            id: stackCntTxt
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: 0.5
-            text: String(arena.filteredThemes.length)
-            color: "#fae4ab"
-            font.family: Commons.Style.font.family
-            font.pixelSize: 9
-            font.bold: true
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-          }
-        }
-
-        MouseArea {
-          id: deckArea
-          anchors.fill: parent
-          anchors.topMargin: -34
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: arena.deckStackClicked()
-        }
+        onClicked: arena.deckStackClicked()
       }
 
-      // ---- 3B. BOTTOM-LEFT INBOARD: FREE-FLOATING ANGLED CIRCLE OF MANA ORBS ----
+      // ---- 3B. BOTTOM-LEFT INBOARD: COMPACT FREE-FLOATING CIRCLE OF MANA ORBS ----
       Item {
         id: leftWing
         visible: arena.selectedTheme !== null
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        anchors.leftMargin: 196
-        anchors.bottomMargin: 34
-        width: 184
-        height: 184
+        anchors.left: libraryDeckStack.right
+        anchors.leftMargin: 24
+        y: Math.round(libraryDeckStack.y + (libraryDeckStack.height - height) * 0.5)
+        width: 112
+        height: 112
         z: 25
 
         // Soft ambient float bob
@@ -951,24 +913,24 @@ Item {
         SequentialAnimation on floatY {
           running: arena.animateCard && arena.visible && Commons.Style.duration(100) > 0
           loops: Animation.Infinite
-          NumberAnimation { from: 0; to: -5; duration: 2200; easing.type: Easing.InOutSine }
-          NumberAnimation { from: -5; to: 0; duration: 2200; easing.type: Easing.InOutSine }
+          NumberAnimation { from: 0; to: -4; duration: 2200; easing.type: Easing.InOutSine }
+          NumberAnimation { from: -4; to: 0; duration: 2200; easing.type: Easing.InOutSine }
         }
 
-        // Angled Floating Ring of Orbs (no underlying disk, no letter, just the orbs floating by themselves)
+        // Angled Floating Ring of Orbs (same local size as opponent orbs; 22° table tilt handles perspective)
         Item {
           id: manaRingDisk
           anchors.horizontalCenter: parent.horizontalCenter
           y: leftWing.floatY
-          width: 184
-          height: 184
+          width: parent.width
+          height: parent.height
 
           transform: [
             Rotation {
               origin.x: manaRingDisk.width / 2
               origin.y: manaRingDisk.height / 2
               axis { x: 1; y: 0; z: 0 }
-              angle: 30
+              angle: 28
             },
             Rotation {
               origin.x: manaRingDisk.width / 2
@@ -991,21 +953,21 @@ Item {
               required property var modelData
               required property int index
               readonly property real angleRad: (index * 60 - 90) * Math.PI / 180
-              readonly property real orbitR: 64
-              width: 34
-              height: 34
+              readonly property real orbitR: 38
+              width: 22
+              height: 22
               x: Math.round(manaRingDisk.width / 2 + Math.cos(angleRad) * orbitR - width / 2)
               y: Math.round(manaRingDisk.height / 2 + Math.sin(angleRad) * orbitR - height / 2)
 
               // Soft blurred cast shadow on the playmat beneath each floating orb
               SoftShadow {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height - 8 - leftWing.floatY * 0.65
-                width: 26
-                height: 16
-                offset: Qt.vector2d(0, 4)
-                radius: 8
-                blur: 14
+                y: parent.height - 5 - leftWing.floatY * 0.65
+                width: 18
+                height: 10
+                offset: Qt.vector2d(0, 3)
+                radius: 5
+                blur: 10
                 spread: 1
                 color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.28 : 0.56)
               }
@@ -1014,8 +976,8 @@ Item {
               SoftShadow {
                 anchors.fill: parent
                 offset: Qt.vector2d(0, 0)
-                radius: 17
-                blur: 16
+                radius: 11
+                blur: 11
                 spread: 1
                 color: Qt.rgba(Qt.color(modelData).r, Qt.color(modelData).g, Qt.color(modelData).b, arena.focusedIsLight ? 0.34 : 0.48)
               }
@@ -1023,19 +985,19 @@ Item {
               // Polished spherical mana orb
               Rectangle {
                 anchors.fill: parent
-                radius: 17
+                radius: 11
                 color: modelData
-                border.width: 2
+                border.width: 1.5
                 border.color: Qt.darker(modelData, 1.45)
 
                 // Top glossy specular highlight
                 Rectangle {
                   anchors.top: parent.top
                   anchors.horizontalCenter: parent.horizontalCenter
-                  anchors.topMargin: 4
-                  width: 16
-                  height: 7
-                  radius: 3.5
+                  anchors.topMargin: 2.5
+                  width: 10
+                  height: 4
+                  radius: 2
                   color: Qt.rgba(1, 1, 1, 0.44)
                 }
               }
@@ -1077,15 +1039,15 @@ Item {
         }
       }
 
-      // ---- 5. BOTTOM-RIGHT CORNER: FIXED-SIZE LANDSCAPE WALLPAPER CARDS (STACKS WHEN > QUARTER, UNSTACKS ON HOVER) ----
+      // ---- 5. BOTTOM-RIGHT CORNER: REAL-SIZE LANDSCAPE WALLPAPER CARDS (STACKS WHEN > QUARTER, UNSTACKS ON HOVER) ----
       WallpaperDeckWing {
         id: rightWing
         visible: arena.selectedTheme !== null && arena.themeWallpapers.length > 0
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.rightMargin: 36
-        anchors.bottomMargin: 38
-        z: isUnstackedNow ? 55 : 25
+        anchors.rightMargin: 34
+        anchors.bottomMargin: 28
+        z: isUnstackedNow ? 60 : 25
 
         themeData: arena.selectedTheme
         wallpapers: arena.themeWallpapers
@@ -1094,21 +1056,22 @@ Item {
         animateFloat: arena.animateCard
         isLightTheme: arena.focusedIsLight
 
-        cardWidth: 130
-        cardHeight: 86
-        cardGap: 10
-        outerPad: 5
-        sectionPad: 5
-        outerRadius: 9
-        innerRadius: 6
-        artRadius: 4
-        decodeWidth: 320
-        decodeHeight: 200
+        cardWidth: arena.tableCardHeight
+        cardHeight: arena.tableCardWidth
+        cardGap: 12
+        outerPad: Math.max(4, Math.round(8 * arena.tableCardScale))
+        sectionPad: Math.max(4, Math.round(6 * arena.tableCardScale))
+        outerRadius: Math.round(13 * arena.tableCardScale)
+        innerRadius: Math.round(9 * arena.tableCardScale)
+        artRadius: Math.round(7 * arena.tableCardScale)
+        decodeWidth: 440
+        decodeHeight: 320
 
-        quarterWidth: Math.min(416, Math.round(tableSurface.width * 0.31))
-        quarterHeight: Math.max(86, tableSurface.halfH - 64)
-        maxExpandWidth: Math.max(quarterWidth, Math.round(tableSurface.width * 0.5 - arena.playedCardWidth * 0.5 - 50))
-        maxExpandHeight: Math.max(quarterHeight, tableSurface.arenaH - 64)
+        quarterWidth: Math.min(arena.tableCardHeight * 2 + 28, Math.round(tableSurface.width * 0.355))
+        quarterHeight: Math.max(arena.tableCardWidth, tableSurface.halfH - 42)
+        maxExpandWidth: Math.max(quarterWidth, Math.round(tableSurface.width * 0.5 - arena.playedCardWidth * 0.5 - 48))
+        maxExpandHeight: Math.max(quarterHeight, tableSurface.arenaH - 42)
+        anchorBottom: true
 
         onWallpaperSelected: function(idx) { arena.wallpaperSelected(idx) }
       }

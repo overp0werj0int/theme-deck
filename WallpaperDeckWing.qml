@@ -27,6 +27,7 @@ Item {
   property real quarterHeight: 240
   property real maxExpandWidth: 520
   property real maxExpandHeight: 540
+  property bool anchorBottom: true
   property bool forceUnstacked: false
 
   signal wallpaperSelected(int wpIndex)
@@ -45,6 +46,7 @@ Item {
       quarterH: quarterHeight,
       maxExpandW: maxExpandWidth,
       maxExpandH: maxExpandHeight,
+      anchorBottom: anchorBottom,
       hovered: effectiveHovered
     }
   )

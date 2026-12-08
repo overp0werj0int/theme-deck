@@ -592,9 +592,9 @@ function wallpaperWingLayout(count, opts) {
     // Stacked inside the quarter: vertical MTG Arena card piles in fitCols columns
     cols = fitCols
     rows = Math.ceil(n / cols)
-    var maxStackStep = Math.max(14, Math.round(cardH * 0.42))
+    var maxStackStep = Math.max(16, Math.round(cardH * 0.34))
     var availSpan = Math.max(0, quarterH - cardH)
-    stepY = rows > 1 ? Math.max(12, Math.min(maxStackStep, Math.floor(availSpan / (rows - 1)))) : 0
+    stepY = rows > 1 ? Math.max(14, Math.min(maxStackStep, Math.floor(availSpan / (rows - 1)))) : 0
     var maxStagger = rows > 1
       ? Math.floor(Math.max(0, quarterW - ((cols - 1) * stepX + cardW)) / (rows - 1))
       : 0
@@ -610,24 +610,28 @@ function wallpaperWingLayout(count, opts) {
     }
     var fullH = rows * cardH + Math.max(0, rows - 1) * gapY
     if (rows > 1 && fullH > maxExpandH) {
-      stepY = Math.max(Math.round(cardH * 0.55), Math.floor((maxExpandH - cardH) / (rows - 1)))
+      stepY = Math.max(24, Math.floor((maxExpandH - cardH) / (rows - 1)))
     }
   }
 
   var rowStaggerSpan = Math.max(0, rows - 1) * staggerX
   var totalW = Math.max(0, cols - 1) * stepX + cardW + rowStaggerSpan
   var totalH = Math.max(0, rows - 1) * stepY + cardH
+  var anchorBottom = o.anchorBottom !== undefined ? !!o.anchorBottom : true
   var items = []
   for (var i = 0; i < n; i++) {
     var col = i % cols
     var row = Math.floor(i / cols)
+    // When stacked (or bottom-anchored unstacked), keep index 0..cols-1 at the front/bottom
+    // of each pile so cards behind peek upward cleanly and front cards stay planted on hover!
+    var visualRow = (isStacked && (anchorBottom || !hovered)) ? ((rows - 1) - row) : row
     items.push({
       index: i,
       col: col,
-      row: row,
-      x: col * stepX + row * staggerX,
-      y: row * stepY,
-      z: row * cols + col + 1
+      row: visualRow,
+      x: col * stepX + visualRow * staggerX,
+      y: visualRow * stepY,
+      z: visualRow * cols + col + 1
     })
   }
 
