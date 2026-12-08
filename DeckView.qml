@@ -299,15 +299,29 @@ Item {
     }
   }
 
+  property bool snappingVisual: false
+
   // Silky exponential-out flight curve so cards glide effortlessly between hand and table
   Behavior on visualIndex {
+    enabled: !root.snappingVisual
     NumberAnimation {
+      id: visualIndexAnim
       duration: Commons.Style.duration(290)
       easing.type: Easing.BezierSpline
       easing.bezierCurve: [0.19, 1.0, 0.22, 1.0, 1.0, 1.0]
     }
   }
-  onSelectedIndexChanged: visualIndex = selectedIndex
+  onSelectedIndexChanged: {
+    if (!snappingVisual) visualIndex = selectedIndex
+  }
+
+  function snapVisualIndex(idx) {
+    snappingVisual = true
+    visualIndexAnim.stop()
+    selectedIndex = idx
+    visualIndex = idx
+    snappingVisual = false
+  }
 
   Commons.Translations {
     id: strings
@@ -345,6 +359,8 @@ Item {
       dealProgress = 1.0
       return
     }
+    dealing = true
+    dealProgress = 0.0
     dealAnim.restart()
   }
 
@@ -389,9 +405,16 @@ Item {
   }
 
   // ---- Navigation & Deck Actions ----
-  function rebuildDeck(preserveSlug) {
+  function findSlugIndex(list, slug) {
+    if (!slug || !Array.isArray(list)) return -1
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].slug === slug) return i
+    }
+    return -1
+  }
+
+  function rebuildDeck(preserveSlug, snapForDeal) {
     var keepSlug = preserveSlug || (selectedTheme ? selectedTheme.slug : "")
-    if (keepSlug === currentThemeSlug) keepSlug = ""
     var next = DeckModel.filterAndSortThemes(allThemes, {
       sourceTab: sourceTab,
       modeFilter: modeFilter,
@@ -399,24 +422,31 @@ Item {
       colorFilterHex: colorFilterHex,
       colorTolerance: colorTolerance,
       sortMode: sortMode,
-      favourites: favourites,
-      excludeSlug: currentThemeSlug
+      favourites: favourites
     })
     filteredThemes = next
 
     if (next.length === 0) {
-      selectedIndex = 0
-      visualIndex = 0
+      snapVisualIndex(0)
       return
     }
 
-    var found = -1
-    if (keepSlug) {
-      for (var i = 0; i < next.length; i++) {
-        if (next[i].slug === keepSlug) { found = i; break }
+    var targetIdx
+    if (snapForDeal) {
+      var curIdx = findSlugIndex(next, currentThemeSlug)
+      if (curIdx >= 0) {
+        targetIdx = curIdx
+      } else {
+        var keepIdx = preserveSlug ? findSlugIndex(next, preserveSlug) : -1
+        targetIdx = keepIdx >= 0 ? keepIdx : Math.floor(next.length / 2)
       }
+      if (targetIdx !== selectedIndex) navDirection = targetIdx > selectedIndex ? 1 : -1
+      snapVisualIndex(targetIdx)
+      return
     }
-    var targetIdx = found >= 0 ? found : Math.min(selectedIndex, next.length - 1)
+
+    var found = findSlugIndex(next, keepSlug)
+    targetIdx = found >= 0 ? found : Math.min(selectedIndex, next.length - 1)
     if (targetIdx < 0) targetIdx = 0
     if (targetIdx !== selectedIndex) navDirection = targetIdx > selectedIndex ? 1 : -1
     selectedIndex = targetIdx
@@ -605,11 +635,12 @@ Item {
       }
       var keepSlug = selectedTheme ? selectedTheme.slug : currentThemeSlug
       allThemes = doc.themes.slice(0, 256)
-      rebuildDeck(keepSlug)
       if (pendingInitialDeal) {
         pendingInitialDeal = false
-        visualIndex = selectedIndex
+        rebuildDeck("", true)
         triggerDeal()
+      } else {
+        rebuildDeck(keepSlug, false)
       }
       if (bgTargetUrl && !bgCommittedUrl) commitBackgroundUrl(bgTargetUrl)
       Qt.callLater(checkBackgroundReady)
@@ -1160,7 +1191,12 @@ Item {
             cardFlightStage.handCenterY
           )
 
-          readonly property real dealOrder: Math.max(0, Math.min(1, (signedOffset + 5) / 10.0))
+          readonly property real dealOrder: DeckModel.cardDealOrder(
+            slotDeckIndex,
+            root.selectedIndex,
+            root.filteredThemes.length,
+            7
+          )
           readonly property real dealDelay: dealOrder * 0.40
           readonly property real rawDeal: root.dealProgress >= 0.999 ? 1.0
             : Math.max(0, Math.min(1, (root.dealProgress - dealDelay) / 0.60))
@@ -1204,7 +1240,11 @@ Item {
           scale: (0.58 + (xform.scale - 0.58) * dealS) * (isPlayedCard ? battlefield.castCardScale : 1.0)
           opacity: (isPlayedCard ? xform.opacity : (xform.opacity * cardFlightStage.castDimFactor))
             * (root.dealProgress >= 0.999 ? 1.0 : Math.min(1.0, rawDeal * 5.0))
-          z: root.dealing ? Math.round(160 + rawDeal * 80 - Math.abs(signedOffset) * 5) : xform.z
+          z: root.dealing
+            ? (isPlayedCard
+              ? Math.round(220 + (1.0 - rawDeal) * 40)
+              : Math.round(110 + (1.0 - rawDeal) * 60 - Math.abs(signedOffset) * 10))
+            : xform.z
 
           transform: [
             Rotation {
@@ -1353,6 +1393,7 @@ Item {
       chromeAccentFill: root.chromeAccentFill
 
       onBoxSelected: function(tabId, search, colorHex, colorTol, mode, sort) {
+        var prevSlug = root.selectedTheme ? root.selectedTheme.slug : ""
         root.sourceTab = tabId
         root.searchText = search
         root.colorFilterHex = colorHex
@@ -1360,8 +1401,7 @@ Item {
         root.modeFilter = mode
         root.sortMode = sort
         root.activeModal = "none"
-        root.rebuildDeck()
-        root.visualIndex = root.selectedIndex
+        root.rebuildDeck(prevSlug, true)
         root.persistState()
         root.triggerDeal()
         keyCatcher.forceActiveFocus()

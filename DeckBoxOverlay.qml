@@ -18,6 +18,7 @@ Item {
   property string draftModeFilter: "all"
   property string draftSortMode: "name_asc"
   property bool colorPopoverOpen: false
+  property real randomBgSeed: Math.random()
 
   // Live theme-synced chrome colors
   property color focusedBg: "#161822"
@@ -33,6 +34,20 @@ Item {
   property color chromeMuted: "#b4bdd2"
   property color chromePlaceholder: "#737d94"
   property color chromeAccentFill: Qt.rgba(0.48, 0.64, 0.97, 0.26)
+
+  // Fixed MTG Arena gilded-obsidian overlay palette (intentionally independent of active theme)
+  readonly property color barBg: Qt.rgba(0.08, 0.08, 0.11, 0.90)
+  readonly property color barControlBg: Qt.rgba(0.13, 0.14, 0.19, 0.80)
+  readonly property color barHoverBg: Qt.rgba(0.95, 0.88, 0.72, 0.09)
+  readonly property color barGold: "#d6b268"
+  readonly property color barGoldFill: Qt.rgba(0.84, 0.70, 0.41, 0.20)
+  readonly property color barGoldBorder: Qt.rgba(0.84, 0.70, 0.41, 0.48)
+  readonly property color barFg: "#f3ecdc"
+  readonly property color barMuted: "#a8a092"
+  readonly property color barPlaceholder: "#7d766b"
+  readonly property color barHairline: Qt.rgba(0.95, 0.88, 0.72, 0.16)
+  readonly property color barDivider: Qt.rgba(0.95, 0.88, 0.72, 0.14)
+  readonly property color barUrgent: "#e07a6b"
 
   signal boxSelected(string tabId, string search, string colorHex, int colorTol, string mode, string sort)
   signal dismissed()
@@ -55,6 +70,22 @@ Item {
     draftModeFilter = mode || "all"
     draftSortMode = sort || "name_asc"
     colorPopoverOpen = false
+    randomBgSeed = Math.random()
+  }
+
+  function randomFallbackArtPath(salt) {
+    if (!Array.isArray(allThemes) || allThemes.length === 0) return ""
+    var candidates = []
+    for (var i = 0; i < allThemes.length; i++) {
+      var th = allThemes[i]
+      if (!th) continue
+      var wps = th.wallpapers || []
+      var art = wps.length > 0 ? wps[0] : (th.preview || "")
+      if (art) candidates.push(art)
+    }
+    if (candidates.length === 0) return ""
+    var idx = Math.floor((((randomBgSeed + salt) % 1) + 1) % 1 * candidates.length)
+    return candidates[Math.max(0, Math.min(candidates.length - 1, idx))]
   }
 
   function focusSearch() {
@@ -74,8 +105,7 @@ Item {
       colorFilterHex: draftColorHex,
       colorTolerance: draftColorTolerance,
       sortMode: draftSortMode,
-      favourites: favourites,
-      excludeSlug: currentThemeSlug
+      favourites: favourites
     })
   }
 
@@ -89,8 +119,6 @@ Item {
       title: overlay.t("box.allTitle", "All Themes"),
       subtitle: overlay.t("box.allDesc", "Every installed built-in and custom theme ready to cast."),
       accent: String(overlay.focusedAccent),
-      glyph: "\u{F0638}",
-      isStar: false,
       themes: overlay.allBoxThemes
     },
     {
@@ -98,8 +126,6 @@ Item {
       title: overlay.t("box.userTitle", "User Themes"),
       subtitle: overlay.t("box.userDesc", "Personal, community, and forged themes in your collection."),
       accent: "#e58a54",
-      glyph: "\u{F0415}",
-      isStar: false,
       themes: overlay.userBoxThemes
     },
     {
@@ -107,8 +133,6 @@ Item {
       title: overlay.t("box.favTitle", "Favourites"),
       subtitle: overlay.t("box.favDesc", "Your starred mythic themes kept close at hand."),
       accent: "#e8c15a",
-      glyph: "★",
-      isStar: true,
       themes: overlay.favBoxThemes
     }
   ]
@@ -130,20 +154,18 @@ Item {
     }
   }
 
-  // ---- 1. FLAT TOP FILTER BAR (Moved from main screen to top of this overlay) ----
+  // ---- 1. SIMPLIFIED GILDED FLOATING TOP FILTER BAR (Fixed overlay aesthetic, no cards badge) ----
   Rectangle {
     id: topBar
     anchors.top: parent.top
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.topMargin: 20
-    anchors.leftMargin: 32
-    anchors.rightMargin: 32
-    height: 46
-    radius: 10
-    color: overlay.chromeBg
+    anchors.topMargin: 28
+    anchors.horizontalCenter: parent.horizontalCenter
+    width: Math.min(parent.width - 64, Math.round(barContentRow.implicitWidth) + 20)
+    height: 44
+    radius: 22
+    color: overlay.barBg
     border.width: 1
-    border.color: overlay.chromeOutline
+    border.color: Qt.rgba(0.84, 0.70, 0.41, 0.30)
     z: 40
 
     SoftShadow {
@@ -152,108 +174,67 @@ Item {
       radius: parent.radius
       blur: 28
       spread: 1
-      color: Qt.rgba(0, 0, 0, 0.52)
+      color: Qt.rgba(0, 0, 0, 0.56)
       z: -1
     }
 
     MouseArea { anchors.fill: parent }
 
     Row {
-      anchors.left: parent.left
-      anchors.leftMargin: 12
-      anchors.verticalCenter: parent.verticalCenter
-      spacing: 10
+      id: barContentRow
+      anchors.centerIn: parent
+      spacing: 6
 
-      Row {
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 7
-
-        PlainText {
-          anchors.verticalCenter: parent.verticalCenter
-          text: "\u{F0638}"
-          color: overlay.focusedAccent
-          font.family: Commons.Style.font.family
-          font.pixelSize: 17
-        }
-
-        PlainText {
-          anchors.verticalCenter: parent.verticalCenter
-          text: overlay.t("app.title", "Theme Deck")
-          color: overlay.chromeFg
-          font.family: "Noto Serif"
-          font.pixelSize: 14
-          font.bold: true
-        }
-
-        Rectangle {
-          anchors.verticalCenter: parent.verticalCenter
-          height: 20
-          width: Math.round(totalCountTxt.implicitWidth) + 12
-          radius: 10
-          color: overlay.chromeSurface
-          border.width: 1
-          border.color: overlay.chromeSubtleBorder
-
-          PlainText {
-            id: totalCountTxt
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: 0.5
-            text: String(overlay.allBoxThemes.length)
-            color: overlay.chromeMuted
-            font.family: Commons.Style.font.family
-            font.pixelSize: 10
-          }
-        }
-      }
-
-      // Search box (live filters the 3 boxes below)
+      // Search pill (live filters the 3 boxes below)
       Rectangle {
-        width: Math.min(260, Math.max(160, topBar.width * 0.20))
+        width: Math.min(248, Math.max(136, Math.round(overlay.width * 0.175)))
         height: 30
-        radius: 7
+        radius: 15
         anchors.verticalCenter: parent.verticalCenter
-        color: overlay.chromeSurface
+        color: overlay.barControlBg
         border.width: 1
-        border.color: overlaySearchInput.activeFocus ? overlay.focusedAccent : overlay.chromeSubtleBorder
+        border.color: overlaySearchInput.activeFocus ? overlay.barGold : overlay.barHairline
 
         PlainText {
           id: searchIcon
           anchors.left: parent.left
-          anchors.leftMargin: 8
+          anchors.leftMargin: 11
           anchors.verticalCenter: parent.verticalCenter
           text: "\u{F0349}"
-          color: overlay.chromeMuted
+          color: overlaySearchInput.activeFocus ? overlay.barGold : overlay.barMuted
           font.family: Commons.Style.font.family
           font.pixelSize: 12
         }
 
         PlainText {
           anchors.left: searchIcon.right
-          anchors.leftMargin: 6
+          anchors.leftMargin: 7
           anchors.right: parent.right
-          anchors.rightMargin: 8
+          anchors.rightMargin: 12
           anchors.verticalCenter: parent.verticalCenter
           visible: !overlaySearchInput.text
           text: overlay.t("search.placeholder", "Search themes, mana, hex…")
-          color: overlay.chromePlaceholder
-          font.family: Commons.Style.font.family
-          font.pixelSize: 11
+          color: overlay.barPlaceholder
+          font.family: "Noto Serif"
+          font.pixelSize: 12
           elide: Text.ElideRight
         }
 
         TextInput {
           id: overlaySearchInput
           anchors.left: searchIcon.right
-          anchors.leftMargin: 6
+          anchors.leftMargin: 7
           anchors.right: clearOverlaySearch.visible ? clearOverlaySearch.left : parent.right
-          anchors.rightMargin: 6
+          anchors.rightMargin: clearOverlaySearch.visible ? 6 : 12
           anchors.top: parent.top
           anchors.bottom: parent.bottom
           verticalAlignment: TextInput.AlignVCenter
           text: overlay.draftSearchText
-          color: overlay.chromeFg
-          font.family: Commons.Style.font.family
-          font.pixelSize: 11
+          color: overlay.barFg
+          selectionColor: overlay.barGoldFill
+          selectedTextColor: overlay.barFg
+          font.family: "Noto Serif"
+          font.pixelSize: 12
           maximumLength: 64
           selectByMouse: true
           onTextEdited: overlay.draftSearchText = text
@@ -268,15 +249,15 @@ Item {
           id: clearOverlaySearch
           visible: overlay.draftSearchText.length > 0
           anchors.right: parent.right
-          anchors.rightMargin: 8
+          anchors.rightMargin: 10
           anchors.verticalCenter: parent.verticalCenter
           text: "✕"
-          color: overlay.chromeMuted
+          color: overlay.barMuted
           font.family: Commons.Style.font.family
           font.pixelSize: 10
           MouseArea {
             anchors.fill: parent
-            anchors.margins: -4
+            anchors.margins: -5
             cursorShape: Qt.PointingHandCursor
             onClicked: overlay.draftSearchText = ""
           }
@@ -286,20 +267,19 @@ Item {
       // Color filter toggle
       Rectangle {
         id: colorFilterBtn
+        readonly property bool isActive: overlay.draftColorHex.length > 0 || overlay.colorPopoverOpen
         height: 30
-        width: Math.round(colorBtnRow.implicitWidth) + 16
-        radius: 7
+        width: Math.round(colorBtnRow.implicitWidth) + 20
+        radius: 15
         anchors.verticalCenter: parent.verticalCenter
-        color: (overlay.draftColorHex || overlay.colorPopoverOpen)
-          ? overlay.chromeAccentFill : overlay.chromeSurface
-        border.width: 1
-        border.color: (overlay.draftColorHex || overlay.colorPopoverOpen)
-          ? overlay.focusedAccent : overlay.chromeSubtleBorder
+        color: isActive ? overlay.barGoldFill : (colorMouse.containsMouse ? overlay.barHoverBg : "transparent")
+        border.width: isActive ? 1 : 0
+        border.color: overlay.barGoldBorder
 
         Row {
           id: colorBtnRow
           anchors.centerIn: parent
-          spacing: 5
+          spacing: 6
 
           Rectangle {
             visible: overlay.draftColorHex.length > 0
@@ -307,16 +287,16 @@ Item {
             height: 10
             radius: 5
             anchors.verticalCenter: parent.verticalCenter
-            color: overlay.draftColorHex || overlay.focusedAccent
+            color: overlay.draftColorHex || overlay.barGold
             border.width: 1
-            border.color: overlay.chromeFg
+            border.color: overlay.barFg
           }
 
           PlainText {
             visible: overlay.draftColorHex.length === 0
             anchors.verticalCenter: parent.verticalCenter
             text: "\u{F03D8}"
-            color: overlay.focusedAccent
+            color: overlay.barGold
             font.family: Commons.Style.font.family
             font.pixelSize: 13
           }
@@ -324,68 +304,73 @@ Item {
           PlainText {
             anchors.verticalCenter: parent.verticalCenter
             text: overlay.draftColorHex ? overlay.draftColorHex.toUpperCase() : overlay.t("action.colorSearch", "Color")
-            color: overlay.chromeFg
-            font.family: Commons.Style.font.family
-            font.pixelSize: 11
+            color: (colorFilterBtn.isActive || colorMouse.containsMouse) ? overlay.barFg : overlay.barMuted
+            font.family: "Noto Serif"
+            font.pixelSize: 12
           }
         }
 
         MouseArea {
+          id: colorMouse
           anchors.fill: parent
+          hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onClicked: overlay.colorPopoverOpen = !overlay.colorPopoverOpen
         }
       }
-    }
 
-    // Right controls: Mode filter (All / Dark / Light), Sort, Random, Forge, Close
-    Row {
-      anchors.right: parent.right
-      anchors.rightMargin: 12
-      anchors.verticalCenter: parent.verticalCenter
-      spacing: 6
+      Rectangle {
+        width: 1
+        height: 18
+        anchors.verticalCenter: parent.verticalCenter
+        color: overlay.barDivider
+      }
 
+      // Mode segmented filter (All / Dark / Light)
       Rectangle {
         height: 30
         width: modeRow.implicitWidth + 8
-        radius: 7
-        color: overlay.chromeSurface
+        radius: 15
+        anchors.verticalCenter: parent.verticalCenter
+        color: overlay.barControlBg
         border.width: 1
-        border.color: overlay.chromeSubtleBorder
+        border.color: overlay.barHairline
 
         Row {
           id: modeRow
           anchors.centerIn: parent
-          spacing: 3
+          spacing: 2
 
           Repeater {
             model: [
-              { id: "all",   lbl: overlay.t("mode.all", "All") },
-              { id: "dark",  lbl: "\u{F0594}" },
-              { id: "light", lbl: "\u{F0599}" }
+              { id: "all",   lbl: overlay.t("mode.all", "All"), isGlyph: false },
+              { id: "dark",  lbl: "\u{F0594}", isGlyph: true },
+              { id: "light", lbl: "\u{F0599}", isGlyph: true }
             ]
             delegate: Rectangle {
               required property var modelData
               readonly property bool sel: overlay.draftModeFilter === modelData.id
               height: 22
-              width: Math.max(26, Math.round(modeLbl.implicitWidth) + 12)
-              radius: 5
-              color: sel ? overlay.chromeAccentFill : "transparent"
+              width: Math.max(26, Math.round(modeLbl.implicitWidth) + 14)
+              radius: 11
+              color: sel ? overlay.barGoldFill : (modeMouse.containsMouse ? overlay.barHoverBg : "transparent")
               border.width: sel ? 1 : 0
-              border.color: overlay.focusedAccent
+              border.color: overlay.barGoldBorder
 
               PlainText {
                 id: modeLbl
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: 0.5
+                anchors.verticalCenterOffset: modelData.isGlyph ? 0.5 : 0
                 text: modelData.lbl
-                color: sel ? overlay.chromeFg : overlay.chromeMuted
-                font.family: Commons.Style.font.family
-                font.pixelSize: 11
+                color: sel ? overlay.barFg : (modeMouse.containsMouse ? overlay.barFg : overlay.barMuted)
+                font.family: modelData.isGlyph ? Commons.Style.font.family : "Noto Serif"
+                font.pixelSize: modelData.isGlyph ? 11 : 12
               }
 
               MouseArea {
+                id: modeMouse
                 anchors.fill: parent
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: overlay.draftModeFilter = modelData.id
               }
@@ -394,23 +379,23 @@ Item {
         }
       }
 
+      // Sort cycle button
       Rectangle {
         height: 30
-        width: Math.round(sortRow.implicitWidth) + 16
-        radius: 7
-        color: overlay.chromeSurface
-        border.width: 1
-        border.color: overlay.chromeSubtleBorder
+        width: Math.round(sortRow.implicitWidth) + 20
+        radius: 15
+        anchors.verticalCenter: parent.verticalCenter
+        color: sortMouse.containsMouse ? overlay.barHoverBg : "transparent"
 
         Row {
           id: sortRow
           anchors.centerIn: parent
-          spacing: 5
+          spacing: 6
 
           PlainText {
             anchors.verticalCenter: parent.verticalCenter
             text: "\u{F04BA}"
-            color: overlay.chromeMuted
+            color: overlay.barMuted
             font.family: Commons.Style.font.family
             font.pixelSize: 12
           }
@@ -418,97 +403,114 @@ Item {
           PlainText {
             anchors.verticalCenter: parent.verticalCenter
             text: overlay.t("sort." + overlay.draftSortMode, overlay.draftSortMode)
-            color: overlay.chromeFg
-            font.family: Commons.Style.font.family
-            font.pixelSize: 11
+            color: sortMouse.containsMouse ? overlay.barFg : overlay.barMuted
+            font.family: "Noto Serif"
+            font.pixelSize: 12
           }
         }
 
         MouseArea {
+          id: sortMouse
           anchors.fill: parent
+          hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onClicked: overlay.draftSortMode = DeckModel.cycleInList(DeckModel.SORT_MODES, overlay.draftSortMode)
         }
       }
 
+      // Random deck button
       Rectangle {
         width: 30
         height: 30
-        radius: 7
-        color: overlay.chromeSurface
-        border.width: 1
-        border.color: overlay.chromeSubtleBorder
+        radius: 15
+        anchors.verticalCenter: parent.verticalCenter
+        color: randomMouse.containsMouse ? overlay.barHoverBg : "transparent"
 
         PlainText {
           anchors.centerIn: parent
           text: "\u{F049F}"
-          color: overlay.chromeFg
+          color: randomMouse.containsMouse ? overlay.barFg : overlay.barMuted
           font.family: Commons.Style.font.family
           font.pixelSize: 13
         }
 
         MouseArea {
+          id: randomMouse
           anchors.fill: parent
+          hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onClicked: overlay.randomRequested()
         }
       }
 
+      // Forge primary gilded action
       Rectangle {
         height: 30
-        width: Math.round(forgeRow.implicitWidth) + 16
-        radius: 7
-        color: overlay.chromeAccentFill
+        width: Math.round(forgeRow.implicitWidth) + 22
+        radius: 15
+        anchors.verticalCenter: parent.verticalCenter
+        color: forgeMouse.containsMouse ? Qt.rgba(0.84, 0.70, 0.41, 0.30) : overlay.barGoldFill
         border.width: 1
-        border.color: overlay.focusedAccent
+        border.color: forgeMouse.containsMouse ? overlay.barGold : overlay.barGoldBorder
 
         Row {
           id: forgeRow
           anchors.centerIn: parent
-          spacing: 4
+          spacing: 5
 
           PlainText {
             anchors.verticalCenter: parent.verticalCenter
             text: "\u{F0415}"
-            color: overlay.chromeFg
+            color: overlay.barGold
             font.family: Commons.Style.font.family
             font.pixelSize: 12
           }
           PlainText {
             anchors.verticalCenter: parent.verticalCenter
             text: overlay.t("action.newTheme", "Forge")
-            color: overlay.chromeFg
-            font.family: Commons.Style.font.family
-            font.pixelSize: 11
+            color: overlay.barFg
+            font.family: "Noto Serif"
+            font.pixelSize: 12
             font.bold: true
           }
         }
 
         MouseArea {
+          id: forgeMouse
           anchors.fill: parent
+          hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onClicked: overlay.forgeRequested()
         }
       }
 
       Rectangle {
+        width: 1
+        height: 18
+        anchors.verticalCenter: parent.verticalCenter
+        color: overlay.barDivider
+      }
+
+      // Dismiss overlay button
+      Rectangle {
         width: 30
         height: 30
-        radius: 7
-        color: overlay.chromeSurface
-        border.width: 1
-        border.color: overlay.chromeSubtleBorder
+        radius: 15
+        anchors.verticalCenter: parent.verticalCenter
+        color: closeMouse.containsMouse ? overlay.barHoverBg : "transparent"
 
         PlainText {
           anchors.centerIn: parent
           text: "✕"
-          color: overlay.chromeFg
+          color: closeMouse.containsMouse ? overlay.barFg : overlay.barMuted
           font.family: Commons.Style.font.family
           font.pixelSize: 11
         }
 
         MouseArea {
+          id: closeMouse
           anchors.fill: parent
+          hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onClicked: overlay.dismissed()
         }
@@ -516,26 +518,25 @@ Item {
     }
   }
 
-  // Color Search Popover anchored directly below the overlay top bar
+  // Color Search Popover anchored directly below the Color button in the overlay top bar
   ColorSearchPopover {
     visible: overlay.colorPopoverOpen
     anchors.top: topBar.bottom
-    anchors.left: topBar.left
     anchors.topMargin: 10
-    anchors.leftMargin: 160
+    x: Math.max(24, Math.min(overlay.width - width - 24, topBar.x + barContentRow.x + colorFilterBtn.x))
     z: 90
     strings: overlay.strings
     activeHex: overlay.draftColorHex
     tolerance: overlay.draftColorTolerance
-    bgColor: overlay.chromeBg
-    surfaceColor: overlay.chromeSurface
-    outlineColor: overlay.chromeOutline
-    subtleBorderColor: overlay.chromeSubtleBorder
-    fgColor: overlay.chromeFg
-    mutedColor: overlay.chromeMuted
-    accentColor: overlay.focusedAccent
-    accentFillColor: overlay.chromeAccentFill
-    urgentColor: overlay.focusedRed
+    bgColor: Qt.rgba(0.08, 0.08, 0.11, 0.96)
+    surfaceColor: overlay.barControlBg
+    outlineColor: overlay.barGoldBorder
+    subtleBorderColor: overlay.barHairline
+    fgColor: overlay.barFg
+    mutedColor: overlay.barMuted
+    accentColor: overlay.barGold
+    accentFillColor: overlay.barGoldFill
+    urgentColor: overlay.barUrgent
     onColorSelected: function(hex) { overlay.draftColorHex = hex }
     onToleranceSelected: function(deg) { overlay.draftColorTolerance = deg }
     onCleared: overlay.draftColorHex = ""
@@ -565,9 +566,9 @@ Item {
       PlainText {
         anchors.horizontalCenter: parent.horizontalCenter
         text: overlay.t("boxes.subheading", "Click any deck box to redeal into your hand · Esc to keep current hand")
-        color: overlay.chromeMuted
-        font.family: Commons.Style.font.family
-        font.pixelSize: 12
+        color: overlay.barMuted
+        font.family: "Noto Serif"
+        font.pixelSize: 13
       }
     }
 
@@ -603,21 +604,23 @@ Item {
           }
           readonly property var heroTheme: previewCards.length > 0 ? previewCards[0] : null
           readonly property string heroArtPath: {
-            if (!heroTheme) return ""
-            var wps = heroTheme.wallpapers || []
-            return wps.length > 0 ? wps[0] : (heroTheme.preview || "")
+            if (heroTheme) {
+              var wps = heroTheme.wallpapers || []
+              var directArt = wps.length > 0 ? wps[0] : (heroTheme.preview || "")
+              if (directArt) return directArt
+            }
+            return overlay.randomFallbackArtPath(index * 0.37)
           }
           readonly property bool hovered: boxMouse.containsMouse && !isEmpty
 
           width: Math.min(286, Math.max(230, Math.round((overlay.width - 180) / 3.4)))
           height: 364
-          opacity: isEmpty ? 0.44 : 1.0
 
           // Warm luminous glow behind the deck box (like MTG Arena New Decks Unlocked!)
           SoftShadow {
-            x: 16
+            anchors.horizontalCenter: parent.horizontalCenter
             y: 66
-            width: parent.width - 32
+            width: parent.width - 28
             height: 176
             offset: Qt.vector2d(0, 8)
             radius: 26
@@ -638,50 +641,20 @@ Item {
             Behavior on y { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
             Behavior on scale { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
 
-            // Dark interior back wall of the open 3D deck box
+            // Dark interior back wall of the straight-on open deck box (flush with frontSleeve)
             Rectangle {
-              x: 24
-              y: 118
-              width: parent.width - 56
-              height: 126
-              radius: 6
+              anchors.horizontalCenter: parent.horizontalCenter
+              y: 124
+              width: frontSleeve.width
+              height: 122
+              radius: 8
+              antialiasing: true
               color: "#0c0d14"
               border.width: 1
-              border.color: Qt.rgba(1, 1, 1, 0.14)
+              border.color: (deckBoxItem.hovered || deckBoxItem.isCurrentBox)
+                ? Qt.rgba(deckBoxItem.boxAccent.r, deckBoxItem.boxAccent.g, deckBoxItem.boxAccent.b, 0.38)
+                : Qt.rgba(1, 1, 1, 0.14)
               z: 1
-            }
-
-            // 3D Open right side wall (gives authentic angled 3D deck box depth!)
-            Canvas {
-              id: sideWall
-              x: parent.width - 34
-              y: 112
-              width: 26
-              height: 134
-              z: 18
-              antialiasing: true
-              renderStrategy: Canvas.Cooperative
-              property color accentCol: deckBoxItem.boxAccent
-              onAccentColChanged: requestPaint()
-              onPaint: {
-                var ctx = getContext("2d")
-                ctx.reset()
-                ctx.clearRect(0, 0, width, height)
-                ctx.beginPath()
-                ctx.moveTo(0, 12)
-                ctx.lineTo(width - 2, 0)
-                ctx.lineTo(width - 2, height - 12)
-                ctx.lineTo(0, height)
-                ctx.closePath()
-                var g = ctx.createLinearGradient(0, 0, width, height)
-                g.addColorStop(0.0, "#242530")
-                g.addColorStop(1.0, "#101118")
-                ctx.fillStyle = g
-                ctx.fill()
-                ctx.strokeStyle = "rgba(255,255,255,0.16)"
-                ctx.lineWidth = 1
-                ctx.stroke()
-              }
             }
 
             // ---- FANNED REAL THEME CARDS STICKING OUT OF THE BOX ----
@@ -690,16 +663,15 @@ Item {
               anchors.fill: parent
               z: 10
               clip: false
+              readonly property int fanOffset: Math.min(46, Math.round(frontSleeve.width * 0.178))
 
               // Empty box fallback: single face-down card back
               DeckCardBack {
                 visible: deckBoxItem.isEmpty
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.horizontalCenterOffset: -4
                 y: 26
                 width: 140
                 height: 196
-                opacity: 0.72
               }
 
               // Right-most fanned card (3rd preview theme, full 214x299 layout scaled cleanly!)
@@ -709,8 +681,8 @@ Item {
                 height: 299
                 scale: 0.68
                 transformOrigin: Item.Top
-                x: Math.round(parent.width * 0.50 - width / 2 + 44 + (deckBoxItem.hovered ? 8 : 0))
-                y: deckBoxItem.hovered ? 12 : 22
+                x: Math.round(parent.width * 0.50 - width / 2 + fannedCards.fanOffset + (deckBoxItem.hovered ? 8 : 0))
+                y: deckBoxItem.hovered ? 11 : 21
                 rotation: deckBoxItem.hovered ? 9 : 6
                 z: 2
                 themeData: deckBoxItem.previewCards.length >= 3 ? deckBoxItem.previewCards[2] : null
@@ -732,8 +704,8 @@ Item {
                 height: 299
                 scale: 0.68
                 transformOrigin: Item.Top
-                x: Math.round(parent.width * 0.50 - width / 2 - 48 - (deckBoxItem.hovered ? 8 : 0))
-                y: deckBoxItem.hovered ? 10 : 20
+                x: Math.round(parent.width * 0.50 - width / 2 - fannedCards.fanOffset - (deckBoxItem.hovered ? 8 : 0))
+                y: deckBoxItem.hovered ? 11 : 21
                 rotation: deckBoxItem.hovered ? -9 : -6
                 z: 3
                 themeData: deckBoxItem.previewCards.length >= 2 ? deckBoxItem.previewCards[1] : null
@@ -755,9 +727,9 @@ Item {
                 height: 299
                 scale: 0.74
                 transformOrigin: Item.Top
-                x: Math.round(parent.width * 0.50 - width / 2 - 4)
+                x: Math.round(parent.width * 0.50 - width / 2)
                 y: deckBoxItem.hovered ? 0 : 12
-                rotation: deckBoxItem.hovered ? -2 : -1
+                rotation: 0
                 z: 5
                 themeData: deckBoxItem.previewCards.length >= 1 ? deckBoxItem.previewCards[0] : null
                 deckIndex: 0
@@ -774,9 +746,9 @@ Item {
             // ---- SCULPTED NOTCHED FRONT DECK BOX SLEEVE (Covering lower ~42% of cards!) ----
             Item {
               id: frontSleeve
-              x: 16
+              anchors.horizontalCenter: parent.horizontalCenter
               y: 138
-              width: parent.width - 48
+              width: parent.width - 28
               height: 108
               z: 20
 
@@ -788,6 +760,17 @@ Item {
                 blur: 24
                 spread: 1
                 color: Qt.rgba(0, 0, 0, 0.72)
+              }
+
+              // Probe natural image aspect ratio so sleeveRim draws a crisp cover-cropped wallpaper
+              Image {
+                id: heroArtProbe
+                visible: false
+                asynchronous: true
+                source: sleeveRim.artUrl
+                onStatusChanged: {
+                  if (status === Image.Ready) sleeveRim.requestPaint()
+                }
               }
 
               // Sculpted curved MTG deck-box front sleeve with clipped U-notch + hero theme art
@@ -810,28 +793,35 @@ Item {
                 onAccentColChanged: requestPaint()
                 onLitChanged: requestPaint()
                 onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+
+                function traceSleevePath(ctx, w, h, r, i) {
+                  var sr = Math.max(1, r - i)
+                  var notchDepth = 28
+                  ctx.beginPath()
+                  ctx.arc(r, r, sr, Math.PI, 1.5 * Math.PI, false)
+                  ctx.lineTo(w * 0.22, i)
+                  ctx.quadraticCurveTo(w * 0.50, notchDepth + i, w * 0.78, i)
+                  ctx.lineTo(w - r, i)
+                  ctx.arc(w - r, r, sr, 1.5 * Math.PI, 2.0 * Math.PI, false)
+                  ctx.lineTo(w - i, h - r)
+                  ctx.arc(w - r, h - r, sr, 0, 0.5 * Math.PI, false)
+                  ctx.lineTo(r, h - i)
+                  ctx.arc(r, h - r, sr, 0.5 * Math.PI, Math.PI, false)
+                  ctx.closePath()
+                }
+
                 onPaint: {
                   var ctx = getContext("2d")
                   ctx.reset()
                   ctx.clearRect(0, 0, width, height)
                   var w = width
                   var h = height
-                  var r = 6
+                  var r = 8
 
                   ctx.save()
                   // Authentic MTG deck-box silhouette with sculpted U-notch along the top lip
-                  ctx.beginPath()
-                  ctx.moveTo(0, r)
-                  ctx.arcTo(0, 0, r, 0, r)
-                  ctx.lineTo(w * 0.22, 0)
-                  ctx.quadraticCurveTo(w * 0.50, 28, w * 0.78, 0)
-                  ctx.lineTo(w - r, 0)
-                  ctx.arcTo(w, 0, w, r, r)
-                  ctx.lineTo(w, h - r)
-                  ctx.arcTo(w, h, w - r, h, r)
-                  ctx.lineTo(r, h)
-                  ctx.arcTo(0, h, 0, h - r, r)
-                  ctx.closePath()
+                  traceSleevePath(ctx, w, h, r, 0)
                   ctx.clip()
 
                   // Dark sculpted deck-box base
@@ -842,11 +832,30 @@ Item {
                   ctx.fillStyle = bgGrad
                   ctx.fillRect(0, 0, w, h)
 
-                  // Hero theme art wrapped cleanly inside the curved notched front face
+                  // Hero theme art wrapped cleanly inside the curved notched front face (aspect-ratio cover crop)
                   if (artUrl && isImageLoaded(artUrl)) {
                     ctx.save()
-                    ctx.globalAlpha = 0.42
-                    ctx.drawImage(artUrl, 0, 0, w, h)
+                    ctx.globalAlpha = 0.46
+                    var iw = heroArtProbe.implicitWidth
+                    var ih = heroArtProbe.implicitHeight
+                    if (iw > 0 && ih > 0) {
+                      var boxRatio = w / h
+                      var imgRatio = iw / ih
+                      var sx = 0
+                      var sy = 0
+                      var sw = iw
+                      var sh = ih
+                      if (imgRatio > boxRatio) {
+                        sw = ih * boxRatio
+                        sx = (iw - sw) * 0.5
+                      } else {
+                        sh = iw / boxRatio
+                        sy = (ih - sh) * 0.42
+                      }
+                      ctx.drawImage(artUrl, sx, sy, sw, sh, 0, 0, w, h)
+                    } else {
+                      ctx.drawImage(artUrl, 0, 0, w, h)
+                    }
                     ctx.restore()
                   }
 
@@ -866,21 +875,13 @@ Item {
                   ctx.fillRect(0, 0, w, 26)
                   ctx.restore()
 
-                  // Crisp outer rim stroke following the exact curved notch
-                  ctx.beginPath()
-                  ctx.moveTo(0.5, r)
-                  ctx.arcTo(0.5, 0.5, r, 0.5, r)
-                  ctx.lineTo(w * 0.22, 0.5)
-                  ctx.quadraticCurveTo(w * 0.50, 28, w * 0.78, 0.5)
-                  ctx.lineTo(w - r, 0.5)
-                  ctx.arcTo(w - 0.5, 0.5, w - 0.5, r, r)
-                  ctx.lineTo(w - 0.5, h - r)
-                  ctx.arcTo(w - 0.5, h - 0.5, w - r, h - 0.5, r)
-                  ctx.lineTo(r, h - 0.5)
-                  ctx.arcTo(0.5, h - 0.5, 0.5, h - r, r)
-                  ctx.closePath()
-                  ctx.strokeStyle = lit ? accentCol : "rgba(255,255,255,0.22)"
-                  ctx.lineWidth = lit ? 2 : 1
+                  // Crisp outer rim stroke following the exact concentric rounded path (zero corner ears)
+                  var lw = lit ? 2.0 : 1.0
+                  traceSleevePath(ctx, w, h, r, lw * 0.5)
+                  ctx.lineJoin = "round"
+                  ctx.lineCap = "round"
+                  ctx.strokeStyle = lit ? accentCol : "rgba(255,255,255,0.24)"
+                  ctx.lineWidth = lw
                   ctx.stroke()
                 }
               }
@@ -900,7 +901,7 @@ Item {
                 z: 25
 
                 ManaGlyph {
-                  visible: deckBoxItem.modelData.isStar
+                  visible: deckBoxItem.modelData.id === "favourites"
                   anchors.centerIn: parent
                   width: 18
                   height: 18
@@ -908,16 +909,88 @@ Item {
                   color: deckBoxItem.boxAccent
                 }
 
-                PlainText {
-                  visible: !deckBoxItem.modelData.isStar
+                Canvas {
+                  id: medallionIcon
+                  visible: deckBoxItem.modelData.id !== "favourites"
                   anchors.centerIn: parent
-                  anchors.verticalCenterOffset: 0.5
-                  text: deckBoxItem.modelData.glyph
-                  color: deckBoxItem.boxAccent
-                  font.family: Commons.Style.font.family
-                  font.pixelSize: 16
-                  horizontalAlignment: Text.AlignHCenter
-                  verticalAlignment: Text.AlignVCenter
+                  width: 24
+                  height: 24
+                  antialiasing: true
+                  renderStrategy: Canvas.Cooperative
+                  property string iconType: deckBoxItem.modelData.id
+                  property color accentCol: deckBoxItem.boxAccent
+                  onIconTypeChanged: requestPaint()
+                  onAccentColChanged: requestPaint()
+                  onWidthChanged: requestPaint()
+                  onHeightChanged: requestPaint()
+
+                  function roundedRectPath(ctx, x, y, w, h, r) {
+                    ctx.beginPath()
+                    ctx.moveTo(x + r, y)
+                    ctx.lineTo(x + w - r, y)
+                    ctx.quadraticCurveTo(x + w, y, x + w, y + r)
+                    ctx.lineTo(x + w, y + h - r)
+                    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
+                    ctx.lineTo(x + r, y + h)
+                    ctx.quadraticCurveTo(x, y + h, x, y + h - r)
+                    ctx.lineTo(x, y + r)
+                    ctx.quadraticCurveTo(x, y, x + r, y)
+                    ctx.closePath()
+                  }
+
+                  onPaint: {
+                    var ctx = getContext("2d")
+                    ctx.reset()
+                    ctx.clearRect(0, 0, width, height)
+                    var cx = width / 2
+                    var cy = height / 2
+
+                    if (iconType === "all") {
+                      // Symmetrical 3-card fanned deck mathematically centered at (cx, cy)
+                      var sw = 6.6
+                      var sh = 10.2
+                      var sr = 1.3
+                      var ang = 20 * Math.PI / 180
+                      var sideDx = 4.1
+                      var sideDy = 0.35
+
+                      // Back-left and back-right tilted cards (exact horizontal mirror)
+                      for (var side = -1; side <= 1; side += 2) {
+                        ctx.save()
+                        ctx.translate(cx + side * sideDx, cy + sideDy)
+                        ctx.rotate(side * ang)
+                        ctx.globalAlpha = 0.72
+                        ctx.fillStyle = accentCol
+                        roundedRectPath(ctx, -sw / 2, -sh / 2, sw, sh, sr)
+                        ctx.fill()
+                        ctx.restore()
+                      }
+
+                      // Front-center upright card aligned to exact integer pixel edges
+                      var cw = 8.0
+                      var ch = 12.0
+                      var cr = 1.5
+                      ctx.save()
+                      roundedRectPath(ctx, cx - cw / 2, cy - ch / 2, cw, ch, cr)
+                      ctx.strokeStyle = "#11131b"
+                      ctx.lineWidth = 2.0
+                      ctx.lineJoin = "round"
+                      ctx.stroke()
+                      ctx.fillStyle = accentCol
+                      ctx.fill()
+                      ctx.restore()
+                    } else if (iconType === "user") {
+                      // Crisp symmetrical rounded "+" centered on exact pixel grid
+                      var len = 12.0
+                      var thick = 2.0
+                      var pr = 1.0
+                      ctx.fillStyle = accentCol
+                      roundedRectPath(ctx, cx - len / 2, cy - thick / 2, len, thick, pr)
+                      ctx.fill()
+                      roundedRectPath(ctx, cx - thick / 2, cy - len / 2, thick, len, pr)
+                      ctx.fill()
+                    }
+                  }
                 }
               }
             }
@@ -929,8 +1002,8 @@ Item {
             anchors.topMargin: 12
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.leftMargin: 10
-            anchors.rightMargin: 18
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
             spacing: 5
 
             Row {
@@ -976,7 +1049,8 @@ Item {
               text: deckBoxItem.isEmpty
                 ? overlay.t("boxes.emptyMatch", "No themes match the current filter.")
                 : deckBoxItem.modelData.subtitle
-              color: overlay.chromeMuted
+              color: overlay.barMuted
+              opacity: deckBoxItem.isEmpty ? 0.72 : 1.0
               font.family: Commons.Style.font.family
               font.pixelSize: 11
             }

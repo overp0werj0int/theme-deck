@@ -16,6 +16,7 @@ const {
   findSpectrumJumpIndex,
   cardTransform,
   cardFlightTransform,
+  cardDealOrder,
   themeMatchesColor,
   pickRandomIndex,
   manaFrameFor,
@@ -131,6 +132,29 @@ assert.equal(inHand.rotX, 0);
 assert.equal(midFlight.rotX, 0);
 assert.ok(midFlight.scale < altar.scale && midFlight.scale > inHand.scale, "scale smoothly interpolates");
 assert.ok(midFlight.centerY < (altar.centerY + inHand.centerY) / 2, "mid-flight arcs upward to clear table lip");
+
+// Consistent deal order across middle, left-edge, right-edge, and small decks:
+// hand cards always deal strictly left-to-right and the elevated selected card lands last.
+for (const [deckCount, sel] of [
+  [20, 10],
+  [20, 0],
+  [20, 19],
+  [3, 1],
+]) {
+  const minIdx = Math.max(0, sel - 7);
+  const maxIdx = Math.min(deckCount - 1, sel + 7);
+  const handOrders = [];
+  for (let i = minIdx; i <= maxIdx; i++) {
+    if (i === sel) continue;
+    handOrders.push(cardDealOrder(i, sel, deckCount, 7));
+  }
+  assert.equal(handOrders[0], 0, `first hand card starts immediately for (${deckCount}, ${sel})`);
+  for (let k = 1; k < handOrders.length; k++) {
+    assert.ok(handOrders[k] > handOrders[k - 1], `hand deal order strictly increases left-to-right for (${deckCount}, ${sel})`);
+  }
+  assert.equal(cardDealOrder(sel, sel, deckCount, 7), 1.0, `elevated selected card lands last for (${deckCount}, ${sel})`);
+}
+assert.equal(cardDealOrder(0, 0, 1, 7), 0, "single-card deck deals immediately");
 
 // 5. Random pick avoids current index
 for (let i = 0; i < 20; i++) {

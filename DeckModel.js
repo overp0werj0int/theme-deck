@@ -532,3 +532,21 @@ function visibleDeckSlice(deck, selectedIndex, radius) {
   }
   return out
 }
+
+// Normalized deal order in [0, 1] for a visible card at `slotDeckIndex`.
+// Deals visible hand cards consistently left-to-right, then lands the elevated
+// selected card last onto the Summoning Altar regardless of deck position.
+function cardDealOrder(slotDeckIndex, selectedIndex, deckCount, maxVisible) {
+  if (deckCount <= 1) return 0
+  var radius = maxVisible > 0 ? maxVisible : 7
+  var minIdx = Math.max(0, selectedIndex - radius)
+  var maxIdx = Math.min(deckCount - 1, selectedIndex + radius)
+  if (slotDeckIndex < minIdx || slotDeckIndex > maxIdx) return 1
+  var totalVisible = maxIdx - minIdx + 1
+  if (totalVisible <= 1) return 0
+  if (slotDeckIndex === selectedIndex) return 1.0
+  var rank = slotDeckIndex < selectedIndex
+    ? (slotDeckIndex - minIdx)
+    : (slotDeckIndex - minIdx - 1)
+  return rank / (totalVisible - 1)
+}
