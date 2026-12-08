@@ -1002,13 +1002,28 @@ Item {
           color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.34 : 0.60)
         }
 
+        // Luminous outer starlight aura radiating behind the card (never washes out the card face)
+        SoftShadow {
+          anchors.fill: parent
+          visible: arena.oppDissolveProgress > 0.005
+          opacity: Math.sin(Math.min(1.0, arena.oppDissolveProgress * 1.15) * Math.PI) * 0.85
+          offset: Qt.vector2d(0, opponentCardHolder.oppFloatY)
+          radius: 14
+          blur: 38
+          spread: 6
+          color: Qt.rgba(1.0, 0.94, 0.72, 0.75)
+        }
+
         MtgThemeCard {
           x: 0
           y: opponentCardHolder.oppFloatY
           width: parent.width
           height: parent.height
           rotation: 180
-          opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.28)
+          // Single composited fade layer on GPU avoids muddy inner-rectangle bleed-through
+          layer.enabled: arena.oppDissolveProgress > 0.001 && opponentCardHolder.GraphicsInfo.api !== GraphicsInfo.Software
+          layer.smooth: true
+          opacity: Math.max(0, 1.0 - Math.pow(arena.oppDissolveProgress, 0.85) * 1.32)
           themeData: arena.activeTheme
           deckIndex: 0
           deckCount: Math.max(1, arena.filteredThemes.length + 1)
@@ -1020,47 +1035,33 @@ Item {
           showShadow: false
         }
 
-        // Shimmering starlight bloom veil washing over the opponent card as it dissolves
-        Rectangle {
-          anchors.fill: parent
-          y: opponentCardHolder.oppFloatY
-          radius: 13
-          visible: arena.oppDissolveProgress > 0.005
-          opacity: Math.sin(Math.min(1.0, arena.oppDissolveProgress * 1.15) * Math.PI) * 0.62
-          gradient: Gradient {
-            GradientStop { position: 0.0; color: "#ffffff" }
-            GradientStop { position: 0.5; color: "#ffe9a8" }
-            GradientStop { position: 1.0; color: Qt.lighter(arena.opponentAccent, 1.45) }
-          }
-        }
-
-        // 36 GPU Starlight Motes drifting upward & sparkling as the opponent card dissolves
+        // 48 GPU Starlight Motes drifting upward & sparkling cleanly as the opponent card dissolves
         Item {
           anchors.fill: parent
           visible: arena.oppDissolveProgress > 0.005
           z: 8
 
           Repeater {
-            model: 36
+            model: 48
             delegate: Item {
               required property int index
               // Deterministic golden-ratio scatter across the card face
               readonly property real fx: ((index * 0.61803398875) % 1.0)
-              readonly property real fy: ((index * 0.38196601125 + 0.13) % 1.0)
-              readonly property real delay: (index % 9) * 0.038
-              readonly property real localT: Math.max(0, Math.min(1, (arena.oppDissolveProgress - delay) / Math.max(0.15, 0.72 - delay * 0.4)))
+              readonly property real fy: ((index * 0.38196601125 + 0.11) % 1.0)
+              readonly property real delay: (index % 10) * 0.032
+              readonly property real localT: Math.max(0, Math.min(1, (arena.oppDissolveProgress - delay) / Math.max(0.15, 0.74 - delay * 0.4)))
               readonly property real sparkleAlpha: localT <= 0 || localT >= 1 ? 0 : Math.sin(localT * Math.PI)
-              readonly property real driftX: (fx - 0.5) * 86
-              readonly property real driftY: -(36 + (index % 7) * 14)
-              readonly property real baseSize: 5 + (index % 4) * 3
-              readonly property color moteColor: (index % 3 === 0) ? "#ffffff" : ((index % 3 === 1) ? "#ffe9a8" : Qt.lighter(arena.opponentAccent, 1.45))
+              readonly property real driftX: (fx - 0.5) * 92
+              readonly property real driftY: -(40 + (index % 7) * 15)
+              readonly property real baseSize: 4 + (index % 4) * 3
+              readonly property color moteColor: (index % 3 === 0) ? "#ffffff" : ((index % 3 === 1) ? "#fff0b3" : Qt.lighter(arena.opponentAccent, 1.55))
 
-              x: Math.round(fx * opponentCardHolder.width + driftX * localT - width / 2)
-              y: Math.round(fy * opponentCardHolder.height + driftY * localT - height / 2)
+              x: fx * opponentCardHolder.width + driftX * localT - width / 2
+              y: fy * opponentCardHolder.height + driftY * localT - height / 2
               width: baseSize * 2
               height: baseSize * 2
               opacity: sparkleAlpha
-              scale: 0.35 + sparkleAlpha * 0.85
+              scale: 0.30 + sparkleAlpha * 0.90
               rotation: (index * 23) + localT * 65
 
               // Soft starlight halo
@@ -1069,22 +1070,30 @@ Item {
                 width: parent.width
                 height: parent.height
                 radius: width / 2
-                color: Qt.rgba(moteColor.r, moteColor.g, moteColor.b, 0.38)
+                color: Qt.rgba(moteColor.r, moteColor.g, moteColor.b, 0.34)
               }
               // Crisp 4-point starlight cross glint
               Rectangle {
                 anchors.centerIn: parent
-                width: parent.width * 0.92
-                height: Math.max(1.5, parent.height * 0.16)
+                width: parent.width * 0.94
+                height: Math.max(1.5, parent.height * 0.15)
                 radius: height / 2
                 color: moteColor
               }
               Rectangle {
                 anchors.centerIn: parent
-                width: Math.max(1.5, parent.width * 0.16)
-                height: parent.height * 0.92
+                width: Math.max(1.5, parent.width * 0.15)
+                height: parent.height * 0.94
                 radius: width / 2
                 color: moteColor
+              }
+              // Bright star core
+              Rectangle {
+                anchors.centerIn: parent
+                width: Math.max(2, parent.width * 0.24)
+                height: width
+                radius: width / 2
+                color: "#ffffff"
               }
             }
           }
