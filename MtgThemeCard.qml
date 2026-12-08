@@ -96,14 +96,17 @@ Item {
   }
   onIsCenteredChanged: if (!isCentered) bobOffset = 0
 
-  // Soft drop shadow
-  Rectangle {
-    x: 4
-    y: 10 + card.bobOffset
+  // Soft blurred drop shadow
+  SoftShadow {
+    x: 0
+    y: card.bobOffset
     width: card.width
     height: card.height
-    radius: 14
-    color: Qt.rgba(0, 0, 0, card.isCentered ? 0.52 : 0.34)
+    radius: 13
+    offset: Qt.vector2d(card.isCentered ? 0 : 2, card.isCentered ? (14 - card.bobOffset * 0.6) : 8)
+    blur: card.isCentered ? 28 : 16
+    spread: card.isCentered ? 2 : 0
+    color: Qt.rgba(0, 0, 0, card.isCentered ? 0.58 : 0.40)
   }
 
   // Main black MTG card stock

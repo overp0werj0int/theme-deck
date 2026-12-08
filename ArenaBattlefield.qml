@@ -208,15 +208,14 @@ Item {
       onClicked: arena.focusDeckRequested()
     }
 
-    // Deep cast shadow underneath the angled playing table
-    Rectangle {
+    // Soft blurred cast shadow underneath the angled playing table
+    SoftShadow {
       anchors.fill: tableSurface
-      anchors.topMargin: 16
-      anchors.bottomMargin: -16
-      anchors.leftMargin: 10
-      anchors.rightMargin: 10
-      radius: 18
-      color: Qt.rgba(0, 0, 0, 0.44)
+      offset: Qt.vector2d(0, 20)
+      radius: 14
+      blur: 42
+      spread: 4
+      color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.36 : 0.62)
     }
 
     // 3D front slab thickness lip along the near edge of the table
@@ -831,13 +830,14 @@ Item {
         border.width: 2
         border.color: isCurrent ? arena.focusedGreen : Qt.lighter(arena.focusedAccent, 1.28)
 
-        // Subtle elevation shadow beneath Cast button
-        Rectangle {
+        // Soft blurred elevation shadow beneath Cast button
+        SoftShadow {
           anchors.fill: parent
-          anchors.topMargin: 5
-          anchors.bottomMargin: -5
+          offset: Qt.vector2d(0, 7)
           radius: parent.radius
-          color: Qt.rgba(0, 0, 0, 0.34)
+          blur: 20
+          spread: 1
+          color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.28 : 0.48)
           z: -1
         }
 
@@ -895,8 +895,8 @@ Item {
         visible: arena.selectedTheme !== null
         anchors.left: parent.left
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 38
-        anchors.bottomMargin: 28
+        anchors.leftMargin: 40
+        anchors.bottomMargin: 36
         width: 184
         height: 184
         z: 25
@@ -952,23 +952,27 @@ Item {
               x: Math.round(manaRingDisk.width / 2 + Math.cos(angleRad) * orbitR - width / 2)
               y: Math.round(manaRingDisk.height / 2 + Math.sin(angleRad) * orbitR - height / 2)
 
-              // Subtle individual cast shadow on the playmat beneath each floating orb
-              Rectangle {
+              // Soft blurred cast shadow on the playmat beneath each floating orb
+              SoftShadow {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height - 2
-                width: 24
-                height: 10
-                radius: 5
-                color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.14 : 0.34)
+                y: parent.height - 8 - leftWing.floatY * 0.65
+                width: 26
+                height: 16
+                offset: Qt.vector2d(0, 4)
+                radius: 8
+                blur: 14
+                spread: 1
+                color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.28 : 0.56)
               }
 
-              // Soft orb aura
-              Rectangle {
-                anchors.centerIn: parent
-                width: 40
-                height: 40
-                radius: 20
-                color: Qt.rgba(Qt.color(modelData).r, Qt.color(modelData).g, Qt.color(modelData).b, 0.28)
+              // Soft Gaussian orb aura
+              SoftShadow {
+                anchors.fill: parent
+                offset: Qt.vector2d(0, 0)
+                radius: 17
+                blur: 16
+                spread: 1
+                color: Qt.rgba(Qt.color(modelData).r, Qt.color(modelData).g, Qt.color(modelData).b, arena.focusedIsLight ? 0.34 : 0.48)
               }
 
               // Polished spherical mana orb
@@ -1034,15 +1038,24 @@ Item {
         visible: arena.selectedTheme !== null && arena.themeWallpapers.length > 0
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.rightMargin: 32
-        anchors.bottomMargin: 28
-        width: Math.min(344, Math.round(tableSurface.width * 0.265))
+        anchors.rightMargin: 38
+        anchors.bottomMargin: 42
+        width: Math.min(348, Math.round(tableSurface.width * 0.268))
         spacing: 10
         z: 25
 
+        // Soft ambient float bob matching the levitating orbs on the left
+        property real floatY: 0
+        SequentialAnimation on floatY {
+          running: arena.animateCard && arena.visible && Commons.Style.duration(100) > 0
+          loops: Animation.Infinite
+          NumberAnimation { from: 0; to: -4; duration: 2400; easing.type: Easing.InOutSine }
+          NumberAnimation { from: -4; to: 0; duration: 2400; easing.type: Easing.InOutSine }
+        }
+
         readonly property int wpCount: arena.themeWallpapers.length
         readonly property int gridCols: wpCount <= 1 ? 1 : (wpCount <= 4 ? 2 : 3)
-        readonly property int tileGap: 10
+        readonly property int tileGap: 12
         readonly property int tileWidth: Math.floor((width - (gridCols - 1) * tileGap) / gridCols)
         readonly property int tileHeight: Math.round(tileWidth * 0.62)
 
@@ -1063,58 +1076,55 @@ Item {
 
               width: rightWing.tileWidth
               height: rightWing.tileHeight
-              scale: isSelectedWp ? 1.06 : (wpArea.containsMouse ? 1.03 : 0.98)
-              z: isSelectedWp ? 10 : (wpArea.containsMouse ? 5 : 1)
+              z: isSelectedWp ? 12 : (wpArea.containsMouse ? 6 : 1)
 
-              Behavior on scale { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
+              readonly property real targetLift: isSelectedWp ? -10 : (wpArea.containsMouse ? -4 : 0)
+              property real liftOffset: targetLift
+              Behavior on liftOffset { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
 
-              // Floating shadow beneath each borderless landscape card (luminous accent glow when selected)
-              Rectangle {
-                x: 2
-                y: wpCard.isSelectedWp ? 7 : 5
+              readonly property real bobContribution: isSelectedWp
+                ? rightWing.floatY
+                : (wpArea.containsMouse ? rightWing.floatY * 0.45 : rightWing.floatY * 0.25)
+
+              // Grounded blurred shadow on the playmat (deepens & softens as the selected card elevates)
+              SoftShadow {
+                anchors.centerIn: parent
+                width: parent.width * (wpCard.isSelectedWp ? 0.98 : 0.92)
+                height: parent.height * (wpCard.isSelectedWp ? 0.92 : 0.88)
+                offset: Qt.vector2d(0, wpCard.isSelectedWp ? (10 - rightWing.floatY * 0.45) : (wpArea.containsMouse ? 6 : 3))
+                radius: 4
+                blur: wpCard.isSelectedWp ? 30 : (wpArea.containsMouse ? 18 : 12)
+                spread: wpCard.isSelectedWp ? -1 : -2
+                color: Qt.rgba(0, 0, 0, wpCard.isSelectedWp
+                  ? (arena.focusedIsLight ? 0.30 : 0.68)
+                  : (wpArea.containsMouse
+                      ? (arena.focusedIsLight ? 0.22 : 0.50)
+                      : (arena.focusedIsLight ? 0.16 : 0.38)))
+                Behavior on blur { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
+              }
+
+              // Floating borderless landscape image card (selection shown purely via physical elevation)
+              Item {
+                id: wpLift
+                x: 0
+                y: wpCard.liftOffset + wpCard.bobContribution
                 width: parent.width
                 height: parent.height
-                radius: 4
-                color: wpCard.isSelectedWp
-                  ? Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, 0.55)
-                  : Qt.rgba(0, 0, 0, 0.48)
-              }
+                scale: wpCard.isSelectedWp ? 1.08 : (wpArea.containsMouse ? 1.03 : 0.96)
 
-              // Pure borderless floating landscape art card (no borders, no frame!)
-              Image {
-                anchors.fill: parent
-                source: DeckModel.fileUrl(modelData)
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                cache: true
-                smooth: true
-                sourceSize.width: 320
-                sourceSize.height: 200
-                opacity: wpCard.isSelectedWp ? 1.0 : (wpArea.containsMouse ? 0.94 : 0.78)
-                Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
-              }
+                Behavior on scale { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
 
-              // Subtle bottom-left index pip for multi-wallpaper themes
-              Rectangle {
-                visible: rightWing.wpCount > 1
-                anchors.bottom: parent.bottom
-                anchors.right: parent.right
-                anchors.margins: 4
-                height: 15
-                width: wpNumTxt.implicitWidth + 8
-                radius: 3
-                color: wpCard.isSelectedWp
-                  ? arena.focusedAccent
-                  : Qt.rgba(0.05, 0.06, 0.09, 0.72)
-
-                PlainText {
-                  id: wpNumTxt
-                  anchors.centerIn: parent
-                  text: String(index + 1)
-                  color: wpCard.isSelectedWp ? arena.chromeAccentInk : "#eef1f8"
-                  font.family: Commons.Style.font.family
-                  font.pixelSize: 9
-                  font.bold: wpCard.isSelectedWp
+                Image {
+                  anchors.fill: parent
+                  source: DeckModel.fileUrl(modelData)
+                  fillMode: Image.PreserveAspectCrop
+                  asynchronous: true
+                  cache: true
+                  smooth: true
+                  sourceSize.width: 320
+                  sourceSize.height: 200
+                  opacity: wpCard.isSelectedWp ? 1.0 : (wpArea.containsMouse ? 0.95 : 0.78)
+                  Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(160); easing.type: Easing.OutCubic } }
                 }
               }
 

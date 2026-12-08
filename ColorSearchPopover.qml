@@ -32,6 +32,16 @@ Rectangle {
   border.width: 1
   border.color: popover.outlineColor
 
+  SoftShadow {
+    anchors.fill: parent
+    offset: Qt.vector2d(0, 12)
+    radius: parent.radius
+    blur: 28
+    spread: 1
+    color: Qt.rgba(0, 0, 0, 0.48)
+    z: -1
+  }
+
   function t(key, fallback) {
     return strings ? strings.t(key) : fallback
   }

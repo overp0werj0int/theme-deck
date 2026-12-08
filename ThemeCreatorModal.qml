@@ -173,6 +173,16 @@ Rectangle {
   border.width: 2
   border.color: modal.outlineColor
 
+  SoftShadow {
+    anchors.fill: parent
+    offset: Qt.vector2d(0, 16)
+    radius: parent.radius
+    blur: 36
+    spread: 2
+    color: Qt.rgba(0, 0, 0, 0.56)
+    z: -1
+  }
+
   MouseArea { anchors.fill: parent }
 
   Row {
