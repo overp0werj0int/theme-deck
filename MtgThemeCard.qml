@@ -92,15 +92,35 @@ Item {
     return hsl.l > 0.56 ? "#15161c" : "#f7f8fc"
   }
 
-  // Subtle ambient levitation on the active center card
+  // Subtle ambient levitation on the active center card (smoothly eases back to 0 when leaving center)
   property real bobOffset: 0
-  SequentialAnimation on bobOffset {
+  SequentialAnimation {
+    id: bobLoop
     running: card.isCentered && card.animateBob && card.visible && Commons.Style.duration(100) > 0
     loops: Animation.Infinite
-    NumberAnimation { from: 0; to: -6; duration: 1900; easing.type: Easing.InOutSine }
-    NumberAnimation { from: -6; to: 0; duration: 1900; easing.type: Easing.InOutSine }
+    NumberAnimation { target: card; property: "bobOffset"; to: -5; duration: 2100; easing.type: Easing.InOutSine }
+    NumberAnimation { target: card; property: "bobOffset"; to: 0; duration: 2100; easing.type: Easing.InOutSine }
   }
-  onIsCenteredChanged: if (!isCentered) bobOffset = 0
+  NumberAnimation {
+    id: bobReset
+    target: card
+    property: "bobOffset"
+    to: 0
+    duration: Commons.Style.duration(200)
+    easing.type: Easing.OutCubic
+  }
+  onIsCenteredChanged: {
+    if (!isCentered) {
+      bobLoop.stop()
+      bobReset.restart()
+    }
+  }
+  onAnimateBobChanged: {
+    if (!animateBob && bobOffset !== 0) {
+      bobLoop.stop()
+      bobReset.restart()
+    }
+  }
 
   // Soft blurred drop shadow
   SoftShadow {

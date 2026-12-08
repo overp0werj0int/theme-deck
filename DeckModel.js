@@ -479,11 +479,11 @@ function cardFlightTransform(offset, stageWidth, cardWidth, altarCenterY, handCe
     }
   }
 
-  // Smoothstep blend (0 = on central angled altar, 1 = seated in hand slot +-1)
+  // C2-continuous quintic smootherstep (0 = on altar, 1 = seated in hand slot +-1)
   var u = absOff
-  var s = u * u * (3 - 2 * u)
-  // Gentle physical lift arc as the card leaves the hand to clear the front table lip
-  var liftArc = Math.sin(u * Math.PI) * 32
+  var s = u * u * u * (u * (u * 6 - 15) + 10)
+  // Smooth C2 lift arc as the card leaves the hand to clear the front table lip
+  var liftArc = Math.pow(Math.sin(u * Math.PI), 1.6) * 28
 
   return {
     visible: true,

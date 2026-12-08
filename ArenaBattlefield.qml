@@ -113,9 +113,12 @@ Item {
   readonly property int playedCardHeight: Math.round(Math.max(246, Math.min(300, height * 0.44)))
   readonly property int playedCardWidth: Math.round(playedCardHeight / 1.397)
 
-  // Screen-space Y of the lowered Summoning Altar inside `arena` (accounts for 22 deg X-tilt around 0.62*height)
+  // Screen-space Y of the lowered card slot inside `arena` (accounts for 22 deg X-tilt around 0.62*height)
   readonly property real altarLocalCenterY: playedCardSlot.y + playedCardSlot.height / 2 + 4
   readonly property real altarCenterY: Math.round(height * 0.62 + (altarLocalCenterY - height * 0.62) * 0.927)
+  // Cast point shifted 1/4 of the arena further toward the center of the playing table
+  readonly property real castPointShift: Math.round(Math.max(90, (tableSurface.height - 114) * 0.25))
+  readonly property real castTargetLiftY: -(Math.round(castPointShift * 0.927) + 34)
 
   readonly property var themeWallpapers: (selectedTheme && Array.isArray(selectedTheme.wallpapers))
     ? selectedTheme.wallpapers.slice(0, 9) : []
@@ -164,22 +167,90 @@ Item {
     }
   }
 
-  // Snappy 300ms MTG Arena card-cast slam animation (runs concurrently with omarchy-theme-set)
+  // Smooth MTG Arena card-cast arc: lifts, flies 1/4 further to table center, shrinks & lays into 22 deg table perspective
   SequentialAnimation {
     id: castAnim
     ParallelAnimation {
-      NumberAnimation { target: arena; property: "castCardLiftY"; to: -22; duration: Commons.Style.duration(95); easing.type: Easing.OutCubic }
-      NumberAnimation { target: arena; property: "castCardScale"; to: 1.08; duration: Commons.Style.duration(95); easing.type: Easing.OutCubic }
-      NumberAnimation { target: arena; property: "castTiltExtra"; to: -8; duration: Commons.Style.duration(95); easing.type: Easing.OutCubic }
-      NumberAnimation { target: arena; property: "castFlashOpacity"; from: 0.0; to: 0.45; duration: Commons.Style.duration(95); easing.type: Easing.OutCubic }
+      NumberAnimation {
+        target: arena
+        property: "castCardLiftY"
+        to: arena.castTargetLiftY * 0.68 - 22
+        duration: Commons.Style.duration(145)
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
+      }
+      NumberAnimation {
+        target: arena
+        property: "castCardScale"
+        to: 1.04
+        duration: Commons.Style.duration(145)
+        easing.type: Easing.OutCubic
+      }
+      NumberAnimation {
+        target: arena
+        property: "castTiltExtra"
+        to: 8
+        duration: Commons.Style.duration(145)
+        easing.type: Easing.OutCubic
+      }
+      NumberAnimation {
+        target: arena
+        property: "castFlashOpacity"
+        from: 0.0
+        to: 0.38
+        duration: Commons.Style.duration(145)
+        easing.type: Easing.OutCubic
+      }
     }
     ParallelAnimation {
-      NumberAnimation { target: arena; property: "castCardLiftY"; to: 10; duration: Commons.Style.duration(140); easing.type: Easing.OutCubic }
-      NumberAnimation { target: arena; property: "castCardScale"; to: 0.94; duration: Commons.Style.duration(140); easing.type: Easing.OutCubic }
-      NumberAnimation { target: arena; property: "castTiltExtra"; to: 6; duration: Commons.Style.duration(140); easing.type: Easing.OutCubic }
-      NumberAnimation { target: arena; property: "castWaveScale"; from: 0.45; to: 2.35; duration: Commons.Style.duration(220); easing.type: Easing.OutCubic }
-      NumberAnimation { target: arena; property: "castWaveOpacity"; from: 0.85; to: 0.0; duration: Commons.Style.duration(220); easing.type: Easing.OutCubic }
-      NumberAnimation { target: arena; property: "castFlashOpacity"; to: 0.0; duration: Commons.Style.duration(220); easing.type: Easing.OutCubic }
+      NumberAnimation {
+        target: arena
+        property: "castCardLiftY"
+        to: arena.castTargetLiftY
+        duration: Commons.Style.duration(235)
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0.16, 1.0, 0.30, 1.0, 1.0, 1.0]
+      }
+      NumberAnimation {
+        target: arena
+        property: "castCardScale"
+        to: 0.76
+        duration: Commons.Style.duration(235)
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0.16, 1.0, 0.30, 1.0, 1.0, 1.0]
+      }
+      NumberAnimation {
+        target: arena
+        property: "castTiltExtra"
+        to: 22
+        duration: Commons.Style.duration(235)
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0.16, 1.0, 0.30, 1.0, 1.0, 1.0]
+      }
+      NumberAnimation {
+        target: arena
+        property: "castWaveScale"
+        from: 0.48
+        to: 2.35
+        duration: Commons.Style.duration(300)
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0.16, 1.0, 0.30, 1.0, 1.0, 1.0]
+      }
+      NumberAnimation {
+        target: arena
+        property: "castWaveOpacity"
+        from: 0.85
+        to: 0.0
+        duration: Commons.Style.duration(300)
+        easing.type: Easing.OutCubic
+      }
+      NumberAnimation {
+        target: arena
+        property: "castFlashOpacity"
+        to: 0.0
+        duration: Commons.Style.duration(300)
+        easing.type: Easing.OutCubic
+      }
     }
     ScriptAction {
       script: {
@@ -291,13 +362,14 @@ Item {
         }
       }
 
-      // ---- LOWER-CENTER SUMMONING ALTAR (Concentric GPU Mana Rings & Ripples) ----
+      // ---- CENTRAL SUMMONING ALTAR / CAST POINT (Shifted 1/4 further toward table center) ----
       Item {
         id: altarCenter
+        readonly property int altarSize: Math.round(Math.min(tableSurface.width * 0.28, (tableSurface.height - 114) * 0.56, 286))
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(playedCardSlot.y + playedCardSlot.height / 2 - height / 2)
-        width: Math.min(tableSurface.width * 0.36, 410)
-        height: Math.min((tableSurface.height - 114) * 0.68, 296)
+        y: Math.round(playedCardSlot.y + playedCardSlot.height / 2 - height / 2 - arena.castPointShift)
+        width: altarSize
+        height: altarSize
 
         Rectangle {
           anchors.centerIn: parent

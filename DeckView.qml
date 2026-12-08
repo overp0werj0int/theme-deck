@@ -251,12 +251,12 @@ Item {
     }
   }
 
-  // Smooth continuous flight curve so cards visibly glide out of hand onto the table and back
+  // Silky exponential-out flight curve so cards glide effortlessly between hand and table
   Behavior on visualIndex {
     NumberAnimation {
-      duration: Commons.Style.duration(185)
-      easing.type: Easing.Bezier
-      easing.bezierCurve: Commons.Style.easeOut
+      duration: Commons.Style.duration(290)
+      easing.type: Easing.BezierSpline
+      easing.bezierCurve: [0.19, 1.0, 0.22, 1.0, 1.0, 1.0]
     }
   }
   onSelectedIndexChanged: visualIndex = selectedIndex
@@ -467,7 +467,7 @@ Item {
 
   Timer {
     id: postCastDismissTimer
-    interval: 85
+    interval: 170
     repeat: false
     onTriggered: {
       root.dismissingAfterCast = false
@@ -1017,6 +1017,13 @@ Item {
       // overlaps the top quarter of adjacent hand cards.
       readonly property real altarCenterY: battlefield.y + battlefield.altarCenterY + 34
       readonly property real handCenterY: root.height - Math.round(root.handHeight * 0.44)
+      property real castDimFactor: battlefield.casting ? 0.35 : 1.0
+      Behavior on castDimFactor {
+        NumberAnimation {
+          duration: Commons.Style.duration(220)
+          easing.type: Easing.OutCubic
+        }
+      }
 
       Repeater {
         model: 15
@@ -1057,10 +1064,10 @@ Item {
           height: battlefield.playedCardHeight
           transformOrigin: Item.Center
 
-          x: Math.round(cardFlightStage.width / 2 - width / 2 + xform.x)
-          y: Math.round(xform.centerY - height / 2 + (isPlayedCard ? battlefield.castCardLiftY : 0))
+          x: cardFlightStage.width / 2 - width / 2 + xform.x
+          y: xform.centerY - height / 2 + (isPlayedCard ? battlefield.castCardLiftY : 0)
           scale: xform.scale * (isPlayedCard ? battlefield.castCardScale : 1.0)
-          opacity: (battlefield.casting && !isPlayedCard) ? xform.opacity * 0.35 : xform.opacity
+          opacity: isPlayedCard ? xform.opacity : (xform.opacity * cardFlightStage.castDimFactor)
           z: xform.z
 
           transform: [
