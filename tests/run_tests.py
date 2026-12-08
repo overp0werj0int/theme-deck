@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit & security regression suite for p0werj0int.mtg-theme-switcher."""
+"""Unit & security regression suite for p0werj0int.theme-deck."""
 
 import glob
 import json
@@ -99,7 +99,7 @@ def test_scan_state_and_security():
         state_in = json.dumps({"favourites": ["deep-ocean"], "sortMode": "colour", "previewFit": "contain"}).encode()
         res = run_helper(["save-state"], env, stdin_data=state_in)
         assert res.returncode == 0, res.stderr.decode()
-        state_path = os.path.join(home, ".local", "state", "mtg-theme-switcher", "state.json")
+        state_path = os.path.join(home, ".local", "state", "theme-deck", "state.json")
         st = os.stat(state_path)
         assert stat.S_IMODE(st.st_mode) == 0o600, oct(st.st_mode)
 

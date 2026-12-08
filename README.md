@@ -1,4 +1,4 @@
-# MTG Theme Deck (`p0werj0int.mtg-theme-switcher`)
+# MTG Theme Deck (`p0werj0int.theme-deck`)
 
 A Magic: The Gathering Arena style 3D card-deck theme switcher plugin for the Omarchy shell (`omarchy-shell`), inspired by Noctalia's Wallpaper Deck.
 
@@ -10,7 +10,7 @@ A Magic: The Gathering Arena style 3D card-deck theme switcher plugin for the Om
 - **3D MTG Arena Tabletop**: Angled GPU-accelerated playing table with symmetric opponent/player halves, library deck stacks, landscape wallpaper card wings that unstack on hover, orbiting mana orb rings at the midline borders, and an animated cast arc that dissolves the active opponent card in starlight.
 - **Deck Box Selector & Filtering**: Click the library stack or press `Tab` to open the Deck Box overlay (`All Themes`, `User Themes`, `Favourites`), search by name/mana/hex (`/`), filter by hue with the Color Search popover (`C`), switch `All`/`Dark`/`Light` mode, or sort by `A-Z`, `Z-A`, `Colour`, `Contrast`, `Newest`, or `Oldest` (`S`).
 - **Live Fullscreen Wallpaper Preview & Peek Mode**: Double-buffered crossfading fullscreen wallpaper preview behind the table, fit-mode cycling (`Cover`, `Contain`, `Stretch`), per-card wallpaper selection (click or `W` / `[` / `]`), and `Space` Peek mode to inspect the wallpaper unobstructed.
-- **Bar Widget & IPC**: Includes an Omarchy bar widget (`󰘸`) and parameterless IPC target `p0werj0int.mtg-theme-switcher` (`open`, `close`, `toggle`, `rescan`).
+- **Bar Widget & IPC**: Includes an Omarchy bar widget (`󰘸`) and parameterless IPC target `p0werj0int.theme-deck` (`open`, `close`, `toggle`, `rescan`).
 
 ## Installation
 
@@ -25,7 +25,7 @@ omarchy plugin add /path/to/theme-deck --enable
 Optional Hyprland keybinding (add to `~/.config/hypr/bindings.lua` or your keybinds config):
 
 ```bash
-omarchy-shell shell toggle p0werj0int.mtg-theme-switcher
+omarchy-shell shell toggle p0werj0int.theme-deck
 ```
 
 ## Controls & Keybindings
@@ -53,16 +53,16 @@ omarchy-shell shell toggle p0werj0int.mtg-theme-switcher
 ## IPC Interface
 
 ```bash
-omarchy-shell shell toggle p0werj0int.mtg-theme-switcher
-omarchy-shell shell summon p0werj0int.mtg-theme-switcher
-omarchy-shell shell hide p0werj0int.mtg-theme-switcher
-omarchy-shell p0werj0int.mtg-theme-switcher rescan
+omarchy-shell shell toggle p0werj0int.theme-deck
+omarchy-shell shell summon p0werj0int.theme-deck
+omarchy-shell shell hide p0werj0int.theme-deck
+omarchy-shell p0werj0int.theme-deck rescan
 ```
 
 ## Privacy, Network & Files Written
 
 - **Network**: None. This plugin makes zero network requests and loads only local files from Omarchy's theme directories.
-- **State file**: `~/.local/state/mtg-theme-switcher/state.json` (mode `0600` in a `0700` directory) stores favourites, sort order, preview fit, mode filter, and tab preference.
+- **State file**: `~/.local/state/theme-deck/state.json` (mode `0600` in a `0700` directory) stores favourites, sort order, preview fit, mode filter, and tab preference.
 - **Theme switching**: Casting a theme invokes Omarchy's own `omarchy-theme-set` (and `omarchy-theme-bg-set` when a non-default wallpaper is selected on the card).
 
 ## Removing
@@ -70,11 +70,11 @@ omarchy-shell p0werj0int.mtg-theme-switcher rescan
 Remove the plugin cleanly with Omarchy's plugin manager:
 
 ```bash
-omarchy plugin remove p0werj0int.mtg-theme-switcher
+omarchy plugin remove p0werj0int.theme-deck
 ```
 
 What persists after removal:
-- `~/.local/state/mtg-theme-switcher/state.json` (your saved favourites and preferences; delete manually if you no longer want it).
+- `~/.local/state/theme-deck/state.json` (your saved favourites and preferences; delete manually if you no longer want it).
 
 ## Tests
 

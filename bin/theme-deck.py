@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Descriptor-bound backend helper for p0werj0int.mtg-theme-switcher.
+"""Descriptor-bound backend helper for p0werj0int.theme-deck.
 
 Subcommands:
   scan          Scan built-in and user Omarchy themes + persisted plugin state.
@@ -19,7 +19,7 @@ MAX_CONFIG_BYTES = 65536
 MAX_STATE_BYTES = 65536
 MAX_THEMES = 256
 MAX_WALLPAPERS_PER_THEME = 32
-STATE_DIR_PARTS = (".local", "state", "mtg-theme-switcher")
+STATE_DIR_PARTS = (".local", "state", "theme-deck")
 STATE_FILENAME = "state.json"
 
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp")

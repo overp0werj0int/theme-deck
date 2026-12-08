@@ -603,7 +603,7 @@ Item {
       if (bgTargetUrl && !bgCommittedUrl) commitBackgroundUrl(bgTargetUrl)
       Qt.callLater(checkBackgroundReady)
     } catch (e) {
-      console.warn("mtg-theme-switcher: failed to parse scan output:", e)
+      console.warn("theme-deck: failed to parse scan output:", e)
     }
   }
 

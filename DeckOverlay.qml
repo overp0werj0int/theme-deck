@@ -32,7 +32,7 @@ Item {
   function dismiss() {
     close()
     if (root.shell && typeof root.shell.hide === "function")
-      root.shell.hide((root.manifest && root.manifest.id) || "p0werj0int.mtg-theme-switcher")
+      root.shell.hide((root.manifest && root.manifest.id) || "p0werj0int.theme-deck")
   }
 
   function toggle() {
@@ -42,7 +42,7 @@ Item {
 
   // Parameterless IPC surface (matches Omarchy plugin security guidelines)
   IpcHandler {
-    target: "p0werj0int.mtg-theme-switcher"
+    target: "p0werj0int.theme-deck"
     function open(): void { root.open("{}") }
     function close(): void { root.dismiss() }
     function toggle(): void { root.toggle() }

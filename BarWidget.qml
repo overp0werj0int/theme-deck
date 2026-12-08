@@ -5,12 +5,12 @@ import "DeckModel.js" as DeckModel
 
 BarWidget {
   id: root
-  moduleName: "p0werj0int.mtg-theme-switcher"
+  moduleName: "p0werj0int.theme-deck"
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  readonly property string pluginId: "p0werj0int.mtg-theme-switcher"
+  readonly property string pluginId: "p0werj0int.theme-deck"
   readonly property bool deckOpen: !!(root.bar && root.bar.shell
     && typeof root.bar.shell.isPluginOpen === "function"
     && root.bar.shell.isPluginOpen(pluginId))
