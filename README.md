@@ -1,25 +1,25 @@
 # MTG Theme Deck (`p0werj0int.mtg-theme-switcher`)
 
-A Magic: The Gathering style 3D card-deck theme switcher plugin for the Omarchy shell (`omarchy-shell`), inspired by Noctalia's Wallpaper Deck.
+A Magic: The Gathering Arena style 3D card-deck theme switcher plugin for the Omarchy shell (`omarchy-shell`), inspired by Noctalia's Wallpaper Deck.
 
 ![MTG Theme Deck Preview](preview.png)
 
 ## Features
 
-- **Magic: The Gathering Theme Cards**: Every installed built-in and user Omarchy theme is rendered as an MTG-style card with a black border, mana-identity gradient frame (`W` Plains, `U` Island, `B` Swamp, `R` Mountain, `G` Forest, `M` Multicolor Gold, `C` Relic Monochrome), accent pinline, serif title bar, mana cost pips, framed wallpaper art window, type line with rarity set emblem, palette swatch matrix + italic flavor box, holofoil oval stamp on active/favourited themes, collector number, and a beveled Power/Toughness box (`contrast / wallpapers`).
-- **Tiered 3D Coverflow Deck**: Smooth GPU-accelerated layered fan using a fixed 15-slot ring buffer, floating center card animation (respects `omarchy toggle animations`), mouse wheel scrolling, and keyboard navigation.
-- **Live Fullscreen Wallpaper Preview & Peek Mode**: Double-buffered crossfading fullscreen preview behind the deck, fit-mode cycling (`Cover`, `Contain`, `Stretch`), per-card wallpaper cycling (`W` / `[` / `]`), and `Space` Peek mode to inspect the wallpaper unobstructed.
-- **Interactive Chromatic Hue Spectrum**: Edge-to-edge spectrum ribbon below the top bar showing where themes sit by hue; click or drag anywhere along the ribbon to jump directly to matching themes.
-- **Search by Color & Text Filter**: Filter by name, slug, mana identity, or hex via `/`, or open the Color Search popover (`C`) to match themes against a target swatch or hex color with configurable hue tolerance (`Strict`, `Balanced`, `Broad`).
-- **Tabs, Mode Filter, Sorting, Favourites & Shuffle**: Switch between `All`, `Built-In`, `User`, and `Favourites` (`Tab`), filter `All`/`Dark`/`Light`, sort by `A-Z`, `Z-A`, `Colour`, `Contrast`, `Newest`, or `Oldest` (`S`), favourite cards (`F`), or draw a random card (`R`).
+- **Magic: The Gathering Theme Cards**: Every installed built-in and user Omarchy theme is rendered as an MTG-style card with a tinted frame border, mana-identity gradient (`W` Plains, `U` Island, `B` Swamp, `R` Mountain, `G` Forest, `M` Multicolor Gold, `C` Relic Monochrome), accent pinline, serif title bar, mana cost pips, rounded wallpaper art window, type line with rarity set emblem, palette swatch matrix + italic flavor box, collector number, and a beveled Power/Toughness box (`contrast / wallpapers`).
+- **3D MTG Arena Tabletop**: Angled GPU-accelerated playing table with symmetric opponent/player halves, library deck stacks, landscape wallpaper card wings that unstack on hover, orbiting mana orb rings at the midline borders, and an animated cast arc that dissolves the active opponent card in starlight.
+- **Deck Box Selector & Filtering**: Click the library stack or press `Tab` to open the Deck Box overlay (`All Themes`, `User Themes`, `Favourites`), search by name/mana/hex (`/`), filter by hue with the Color Search popover (`C`), switch `All`/`Dark`/`Light` mode, or sort by `A-Z`, `Z-A`, `Colour`, `Contrast`, `Newest`, or `Oldest` (`S`).
+- **Live Fullscreen Wallpaper Preview & Peek Mode**: Double-buffered crossfading fullscreen wallpaper preview behind the table, fit-mode cycling (`Cover`, `Contain`, `Stretch`), per-card wallpaper selection (click or `W` / `[` / `]`), and `Space` Peek mode to inspect the wallpaper unobstructed.
 - **Bar Widget & IPC**: Includes an Omarchy bar widget (`󰘸`) and parameterless IPC target `p0werj0int.mtg-theme-switcher` (`open`, `close`, `toggle`, `rescan`).
 
 ## Installation
 
-Install directly from a local checkout or repository:
+Install directly from GitHub or a local checkout:
 
 ```bash
-omarchy plugin add /path/to/mtg-theme-switcher --enable
+omarchy plugin add https://github.com/overp0werj0int/theme-deck --enable
+# or from a local clone:
+omarchy plugin add /path/to/theme-deck --enable
 ```
 
 Optional Hyprland keybinding (add to `~/.config/hypr/bindings.lua` or your keybinds config):
@@ -43,12 +43,12 @@ omarchy-shell shell toggle p0werj0int.mtg-theme-switcher
 | `F` or Right-Click Card | Toggle Favourite on focused theme |
 | `S` | Cycle sort mode (`A-Z`, `Z-A`, `Colour`, `Contrast`, `Newest`, `Oldest`) |
 | `R` | Jump to a random theme card |
-| `C` | Toggle Search by Color popover |
-| `Tab` | Open Deck Box selector overlay |
-| `/` | Focus search input |
-| `Esc` | Close modal/popover/peek, clear active filter, or close deck |
+| `C` | Open Deck Box overlay with Search by Color popover |
+| `Tab` or Click Deck Stack | Open Deck Box selector overlay |
+| `/` | Open Deck Box overlay and focus search input |
+| `Esc` | Close overlay/popover/peek or close deck |
 | Left Click (Card) | Focus flanking card, or cast centered card |
-| Click / Drag (Spectrum Ribbon) | Jump directly to themes at that hue |
+| Hover / Click (Wallpaper Wing) | Unstack and select a theme wallpaper |
 
 ## IPC Interface
 
