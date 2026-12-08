@@ -292,28 +292,6 @@ Item {
         }
       }
 
-      // Left & Right Wing Zone Mats inlaid on the battlefield
-      Rectangle {
-        x: Math.round(tableSurface.width * 0.032)
-        y: Math.round(98 + (tableSurface.height - 114) * 0.10)
-        width: Math.round(tableSurface.width * 0.29)
-        height: Math.round((tableSurface.height - 114) * 0.80)
-        radius: 10
-        color: Qt.rgba(arena.focusedBg.r, arena.focusedBg.g, arena.focusedBg.b, arena.focusedIsLight ? 0.30 : 0.34)
-        border.width: 1
-        border.color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, 0.22)
-      }
-      Rectangle {
-        x: Math.round(tableSurface.width * 0.678)
-        y: Math.round(98 + (tableSurface.height - 114) * 0.10)
-        width: Math.round(tableSurface.width * 0.29)
-        height: Math.round((tableSurface.height - 114) * 0.80)
-        radius: 10
-        color: Qt.rgba(arena.focusedBg.r, arena.focusedBg.g, arena.focusedBg.b, arena.focusedIsLight ? 0.30 : 0.34)
-        border.width: 1
-        border.color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, 0.22)
-      }
-
       // ---- LOWER-CENTER SUMMONING ALTAR (Concentric GPU Mana Rings & Ripples) ----
       Item {
         id: altarCenter
@@ -911,272 +889,106 @@ Item {
         }
       }
 
-      // ---- 3. LEFT SIDE OF TABLE: FLOATING ANGLED CIRCULAR MANA POOL + THEME CREST ----
-      Column {
+      // ---- 3. BOTTOM-LEFT CORNER: FREE-FLOATING ANGLED CIRCLE OF MANA ORBS ----
+      Item {
         id: leftWing
         visible: arena.selectedTheme !== null
-        x: Math.round(tableSurface.width * 0.032 + (tableSurface.width * 0.29 - width) / 2)
-        y: Math.round(98 + (tableSurface.height - 114 - height) * 0.44)
-        width: Math.min(276, Math.round(tableSurface.width * 0.27))
-        spacing: 14
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 38
+        anchors.bottomMargin: 28
+        width: 184
+        height: 184
         z: 25
 
-        // Floating Circular Ring of Mana Orbs laid at an angle over the left battlefield mat
-        Item {
-          id: manaRingContainer
-          anchors.horizontalCenter: parent.horizontalCenter
-          width: 176
-          height: 176
-
-          // Soft ambient float bob
-          property real floatY: 0
-          SequentialAnimation on floatY {
-            running: arena.animateCard && arena.visible && Commons.Style.duration(100) > 0
-            loops: Animation.Infinite
-            NumberAnimation { from: 0; to: -5; duration: 2200; easing.type: Easing.InOutSine }
-            NumberAnimation { from: -5; to: 0; duration: 2200; easing.type: Easing.InOutSine }
-          }
-
-          // Soft layered elliptical float shadow on the playmat below the levitating ring
-          Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: -10
-            width: 154
-            height: 30
-            radius: 15
-            color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.06 : 0.16)
-          }
-          Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: -7
-            width: 118
-            height: 20
-            radius: 10
-            color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.08 : 0.20)
-          }
-
-          // Angled Floating Mana Ring Plane
-          Item {
-            id: manaRingDisk
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: manaRingContainer.floatY
-            width: 168
-            height: 168
-
-            transform: [
-              Rotation {
-                origin.x: manaRingDisk.width / 2
-                origin.y: manaRingDisk.height / 2
-                axis { x: 1; y: 0; z: 0 }
-                angle: 28
-              },
-              Rotation {
-                origin.x: manaRingDisk.width / 2
-                origin.y: manaRingDisk.height / 2
-                axis { x: 0; y: 1; z: 0 }
-                angle: 14
-              },
-              Rotation {
-                origin.x: manaRingDisk.width / 2
-                origin.y: manaRingDisk.height / 2
-                axis { x: 0; y: 0; z: 1 }
-                angle: -8
-              }
-            ]
-
-            // Subtle radial mana aura behind the orb circle
-            Rectangle {
-              anchors.centerIn: parent
-              width: 158
-              height: 158
-              radius: 79
-              color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, arena.focusedIsLight ? 0.14 : 0.18)
-              border.width: 1
-              border.color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, 0.45)
-            }
-
-            // Inner connecting arcane ring passing right through the 6 orb centers
-            Rectangle {
-              anchors.centerIn: parent
-              width: 118
-              height: 118
-              radius: 59
-              color: "transparent"
-              border.width: 2
-              border.color: Qt.rgba(arena.focusedFg.r, arena.focusedFg.g, arena.focusedFg.b, 0.24)
-            }
-
-            // Central Mana Identity Medallion inside the circle of orbs
-            Rectangle {
-              anchors.centerIn: parent
-              width: 52
-              height: 52
-              radius: 26
-              color: arena.chromeBg
-              border.width: 2
-              border.color: arena.focusedAccent
-
-              PlainText {
-                anchors.centerIn: parent
-                text: arena.selectedTheme && arena.selectedTheme.mana ? arena.selectedTheme.mana.identity : "U"
-                color: arena.focusedAccent
-                font.family: "Noto Serif"
-                font.pixelSize: 20
-                font.bold: true
-              }
-            }
-
-            // The 6 Theme Mana Orbs arranged evenly around the floating circle (60 deg apart)
-            Repeater {
-              model: arena.manaPoolColors
-              delegate: Item {
-                required property var modelData
-                required property int index
-                readonly property real angleRad: (index * 60 - 90) * Math.PI / 180
-                readonly property real orbitR: 59
-                width: 30
-                height: 30
-                x: Math.round(manaRingDisk.width / 2 + Math.cos(angleRad) * orbitR - width / 2)
-                y: Math.round(manaRingDisk.height / 2 + Math.sin(angleRad) * orbitR - height / 2)
-
-                // Soft orb glow
-                Rectangle {
-                  anchors.centerIn: parent
-                  width: 34
-                  height: 34
-                  radius: 17
-                  color: Qt.rgba(Qt.color(modelData).r, Qt.color(modelData).g, Qt.color(modelData).b, 0.30)
-                }
-
-                // Polished spherical mana orb
-                Rectangle {
-                  anchors.fill: parent
-                  radius: 15
-                  color: modelData
-                  border.width: 2
-                  border.color: Qt.darker(modelData, 1.45)
-
-                  // Top glossy specular highlight
-                  Rectangle {
-                    anchors.top: parent.top
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.topMargin: 3
-                    width: 14
-                    height: 6
-                    radius: 3
-                    color: Qt.rgba(1, 1, 1, 0.42)
-                  }
-                }
-              }
-            }
-          }
+        // Soft ambient float bob
+        property real floatY: 0
+        SequentialAnimation on floatY {
+          running: arena.animateCard && arena.visible && Commons.Style.duration(100) > 0
+          loops: Animation.Infinite
+          NumberAnimation { from: 0; to: -5; duration: 2200; easing.type: Easing.InOutSine }
+          NumberAnimation { from: -5; to: 0; duration: 2200; easing.type: Easing.InOutSine }
         }
 
-        // Theme Crest + Compact Utility Relic Pills (Favourite, Peek, Delete)
-        Column {
-          width: parent.width
-          spacing: 8
+        // Angled Floating Ring of Orbs (no underlying disk, no letter, just the orbs floating by themselves)
+        Item {
+          id: manaRingDisk
+          anchors.horizontalCenter: parent.horizontalCenter
+          y: leftWing.floatY
+          width: 184
+          height: 184
 
-          PlainText {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            text: arena.selectedTheme ? arena.selectedTheme.name : ""
-            color: arena.chromeFg
-            font.family: "Noto Serif"
-            font.pixelSize: 17
-            font.bold: true
-            elide: Text.ElideRight
-          }
-
-          PlainText {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            text: arena.selectedTheme
-              ? ((arena.selectedTheme.mana ? arena.selectedTheme.mana.label : "") + "  ·  "
-                 + arena.selectedTheme.mode.toUpperCase() + "  ·  "
-                 + String(arena.selectedTheme.colors.accent || "").toUpperCase())
-              : ""
-            color: arena.chromeMuted
-            font.family: Commons.Style.font.family
-            font.pixelSize: 10
-            elide: Text.ElideRight
-          }
-
-          Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 10
-
-            Rectangle {
-              height: 32
-              width: 38
-              radius: 16
-              color: arena.isFavourite
-                ? Qt.rgba(arena.focusedYellow.r, arena.focusedYellow.g, arena.focusedYellow.b, 0.24)
-                : arena.chromeBg
-              border.width: 1
-              border.color: arena.isFavourite ? arena.focusedYellow : arena.chromeOutline
-
-              PlainText {
-                anchors.centerIn: parent
-                text: arena.isFavourite ? "★" : "☆"
-                color: arena.isFavourite ? arena.focusedYellow : arena.chromeFg
-                font.family: "Noto Serif"
-                font.pixelSize: 14
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: arena.favouriteToggled()
-              }
+          transform: [
+            Rotation {
+              origin.x: manaRingDisk.width / 2
+              origin.y: manaRingDisk.height / 2
+              axis { x: 1; y: 0; z: 0 }
+              angle: 30
+            },
+            Rotation {
+              origin.x: manaRingDisk.width / 2
+              origin.y: manaRingDisk.height / 2
+              axis { x: 0; y: 1; z: 0 }
+              angle: 14
+            },
+            Rotation {
+              origin.x: manaRingDisk.width / 2
+              origin.y: manaRingDisk.height / 2
+              axis { x: 0; y: 0; z: 1 }
+              angle: -8
             }
+          ]
 
-            Rectangle {
-              height: 32
-              width: 38
-              radius: 16
-              color: arena.chromeBg
-              border.width: 1
-              border.color: arena.chromeOutline
+          // The 6 Theme Mana Orbs floating freely in a circle (60 deg apart)
+          Repeater {
+            model: arena.manaPoolColors
+            delegate: Item {
+              required property var modelData
+              required property int index
+              readonly property real angleRad: (index * 60 - 90) * Math.PI / 180
+              readonly property real orbitR: 64
+              width: 34
+              height: 34
+              x: Math.round(manaRingDisk.width / 2 + Math.cos(angleRad) * orbitR - width / 2)
+              y: Math.round(manaRingDisk.height / 2 + Math.sin(angleRad) * orbitR - height / 2)
 
-              PlainText {
+              // Subtle individual cast shadow on the playmat beneath each floating orb
+              Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: parent.height - 2
+                width: 24
+                height: 10
+                radius: 5
+                color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.14 : 0.34)
+              }
+
+              // Soft orb aura
+              Rectangle {
                 anchors.centerIn: parent
-                text: "\u{F0208}"
-                color: arena.chromeFg
-                font.family: Commons.Style.font.family
-                font.pixelSize: 13
+                width: 40
+                height: 40
+                radius: 20
+                color: Qt.rgba(Qt.color(modelData).r, Qt.color(modelData).g, Qt.color(modelData).b, 0.28)
               }
 
-              MouseArea {
+              // Polished spherical mana orb
+              Rectangle {
                 anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: arena.peekRequested()
-              }
-            }
+                radius: 17
+                color: modelData
+                border.width: 2
+                border.color: Qt.darker(modelData, 1.45)
 
-            Rectangle {
-              visible: !!(arena.selectedTheme && arena.selectedTheme.deletable)
-              height: 32
-              width: 38
-              radius: 16
-              color: Qt.rgba(arena.focusedRed.r, arena.focusedRed.g, arena.focusedRed.b, 0.22)
-              border.width: 1
-              border.color: arena.focusedRed
-
-              PlainText {
-                anchors.centerIn: parent
-                text: "\u{F01B4}"
-                color: arena.focusedRed
-                font.family: Commons.Style.font.family
-                font.pixelSize: 13
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: arena.deleteRequested()
+                // Top glossy specular highlight
+                Rectangle {
+                  anchors.top: parent.top
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  anchors.topMargin: 4
+                  width: 16
+                  height: 7
+                  radius: 3.5
+                  color: Qt.rgba(1, 1, 1, 0.44)
+                }
               }
             }
           }
@@ -1216,12 +1028,14 @@ Item {
         }
       }
 
-      // ---- 5. RIGHT SIDE OF TABLE: BORDERLESS FLOATING LANDSCAPE WALLPAPER CARDS GRID ----
+      // ---- 5. BOTTOM-RIGHT CORNER: BORDERLESS FLOATING LANDSCAPE WALLPAPER CARDS GRID ----
       Column {
         id: rightWing
         visible: arena.selectedTheme !== null && arena.themeWallpapers.length > 0
-        x: Math.round(tableSurface.width * 0.678 + (tableSurface.width * 0.29 - width) / 2)
-        y: Math.round(98 + (tableSurface.height - 114 - height) * 0.44)
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 32
+        anchors.bottomMargin: 28
         width: Math.min(344, Math.round(tableSurface.width * 0.265))
         spacing: 10
         z: 25
@@ -1234,7 +1048,7 @@ Item {
 
         Grid {
           id: wpGrid
-          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.right: parent.right
           columns: rightWing.gridCols
           columnSpacing: rightWing.tileGap
           rowSpacing: rightWing.tileGap
