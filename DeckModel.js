@@ -239,19 +239,19 @@ function themeCardFrame(colors, mode) {
   var outer = isLight ? mixHex(fg, bg, 0.16) : mixHex(bg, "#050608", 0.56)
   var collectorInk = isLight ? mixHex(bg, "#ffffff", 0.35) : mixHex(fg, bg, 0.34)
   var frameTop = isLight
-    ? mixHex(surface, accent, 0.18)
-    : mixHex(mixHex(surface, bg, 0.12), accent, 0.28)
+    ? mixHex(surface, accent, 0.30)
+    : mixHex(surface, accent, 0.38)
   var frameMid = isLight
-    ? mixHex(surface, bg, 0.32)
-    : mixHex(surface, accent, 0.14)
+    ? mixHex(surface, accent, 0.20)
+    : mixHex(surface, accent, 0.26)
   var frameBot = isLight
-    ? mixHex(mixHex(surface, fg, 0.14), accent, 0.14)
-    : mixHex(bg, "#000000", 0.22)
+    ? mixHex(mixHex(surface, fg, 0.10), accent, 0.22)
+    : mixHex(bg, accent, 0.22)
   var plateBg = isLight
-    ? mixHex(bg, "#ffffff", 0.40)
-    : mixHex(bg, surface, 0.68)
+    ? mixHex(bg, "#ffffff", 0.56)
+    : mixHex(bg, accent, 0.10)
   var plateBorder = mixHex(accent, fg, isLight ? 0.24 : 0.18)
-  var oracleBg = isLight ? bg : mixHex(bg, surface, 0.24)
+  var oracleBg = isLight ? bg : mixHex(bg, surface, 0.18)
   var mutedInk = mixHex(fg, bg, 0.30)
 
   return {
@@ -490,7 +490,7 @@ function cardFlightTransform(offset, stageWidth, cardWidth, altarCenterY, handCe
     x: handX * s,
     centerY: altarCenterY + (handY - altarCenterY) * s - liftArc,
     scale: 1.0 + (handScale - 1.0) * s,
-    rotX: 22 * (1 - s),
+    rotX: 0,
     rotY: handRotY * s,
     rotZ: handRotZ * s,
     opacity: 1.0 + (handOpacity - 1.0) * s,

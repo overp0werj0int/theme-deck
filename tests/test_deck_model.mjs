@@ -122,9 +122,9 @@ assert.equal(far.visible, false);
 const altar = cardFlightTransform(0, 1440, 220, 340, 740);
 const midFlight = cardFlightTransform(0.5, 1440, 220, 340, 740);
 const inHand = cardFlightTransform(1.0, 1440, 220, 340, 740);
-assert.equal(altar.rotX, 22);
+assert.equal(altar.rotX, 0);
 assert.equal(inHand.rotX, 0);
-assert.ok(midFlight.rotX > 0 && midFlight.rotX < 22, "rotX smoothly interpolates");
+assert.equal(midFlight.rotX, 0);
 assert.ok(midFlight.scale < altar.scale && midFlight.scale > inHand.scale, "scale smoothly interpolates");
 assert.ok(midFlight.centerY < (altar.centerY + inHand.centerY) / 2, "mid-flight arcs upward to clear table lip");
 

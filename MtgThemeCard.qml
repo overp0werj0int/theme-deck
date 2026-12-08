@@ -39,7 +39,7 @@ Item {
   })
   readonly property var frame: DeckModel.themeCardFrame(colors, themeData ? themeData.mode : "dark")
   readonly property bool isLegendary: isActiveTheme || isFavourite
-  readonly property var wallpapers: (themeData && Array.isArray(themeData.wallpapers)) ? themeData.wallpapers : []
+  readonly property var wallpapers: (themeData && themeData.wallpapers && themeData.wallpapers.length > 0) ? themeData.wallpapers : []
   readonly property int wpCount: wallpapers.length
   readonly property int safeWpIndex: wpCount > 0 ? ((wallpaperIndex % wpCount) + wpCount) % wpCount : 0
   readonly property string artPath: wpCount > 0 ? wallpapers[safeWpIndex] : ((themeData && themeData.preview) ? themeData.preview : "")
@@ -109,7 +109,7 @@ Item {
     color: Qt.rgba(0, 0, 0, card.isCentered ? 0.58 : 0.40)
   }
 
-  // Main black MTG card stock
+  // Main MTG card stock (clean straight borderless shell, no steppy outer stroke)
   Rectangle {
     id: cardBody
     x: 0
@@ -117,11 +117,8 @@ Item {
     width: card.width
     height: card.height
     radius: 13
+    antialiasing: true
     color: card.frame.outer
-    border.width: 2
-    border.color: card.isCentered
-      ? Qt.lighter(card.frame.plateBorder, 1.25)
-      : Qt.rgba(1, 1, 1, 0.14)
 
     // Subtle metallic foil sheen across centered card
     Rectangle {
@@ -132,14 +129,14 @@ Item {
       gradient: Gradient {
         orientation: Gradient.Horizontal
         GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.0) }
-        GradientStop { position: 0.35; color: Qt.rgba(1, 1, 1, 0.04) }
-        GradientStop { position: 0.50; color: Qt.rgba(1, 1, 1, 0.09) }
-        GradientStop { position: 0.65; color: Qt.rgba(1, 1, 1, 0.03) }
+        GradientStop { position: 0.35; color: Qt.rgba(1, 1, 1, 0.03) }
+        GradientStop { position: 0.50; color: Qt.rgba(1, 1, 1, 0.07) }
+        GradientStop { position: 0.65; color: Qt.rgba(1, 1, 1, 0.02) }
         GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.0) }
       }
     }
 
-    // Inner MTG Mana Frame (textured 3-stop gradient inset inside the black border)
+    // Inner MTG Mana Frame (clean theme-colored body, no stacked thin pinline borders)
     Rectangle {
       id: innerFrame
       anchors.top: parent.top
@@ -150,27 +147,15 @@ Item {
       anchors.leftMargin: 8
       anchors.rightMargin: 8
       anchors.bottomMargin: 24
-      radius: 7
+      radius: 9
+      antialiasing: true
       gradient: Gradient {
         GradientStop { position: 0.0; color: card.frame.frameTop }
-        GradientStop { position: 0.48; color: card.frame.frameMid }
+        GradientStop { position: 0.50; color: card.frame.frameMid }
         GradientStop { position: 1.0; color: card.frame.frameBot }
       }
-      border.width: 1
-      border.color: Qt.rgba(1, 1, 1, 0.16)
 
-      // Accent pinline framing the card interior (classic M15 pinline)
-      Rectangle {
-        anchors.fill: parent
-        anchors.margins: 4
-        radius: 5
-        color: "transparent"
-        border.width: 2
-        border.color: card.isActiveTheme ? "#e6be5a" : card.colors.accent
-        opacity: 0.88
-      }
-
-      // ---- 1. TITLE BAR (Name + Mana Cost Pips) ----
+      // ---- 1. TITLE BAR (Clean colored rounded rectangle, no border) ----
       Rectangle {
         id: titleBar
         anchors.top: parent.top
@@ -180,44 +165,37 @@ Item {
         anchors.leftMargin: 6
         anchors.rightMargin: 6
         height: 26
-        radius: 6
+        radius: 7
+        antialiasing: true
         color: card.frame.plateBg
-        border.width: 1
-        border.color: card.frame.plateBorder
-
-        // Inner top highlight bevel
-        Rectangle {
-          anchors.top: parent.top
-          anchors.left: parent.left
-          anchors.right: parent.right
-          anchors.margins: 1
-          height: 1
-          color: Qt.rgba(1, 1, 1, 0.25)
-        }
 
         Row {
           id: manaCostRow
           anchors.right: parent.right
-          anchors.rightMargin: 5
+          anchors.rightMargin: 6
           anchors.verticalCenter: parent.verticalCenter
-          spacing: 2.5
+          spacing: 3
 
           // Generic mana numeral pip (number of wallpapers)
           Rectangle {
-            width: 15
-            height: 15
-            radius: 7.5
+            width: 16
+            height: 16
+            radius: 8
+            antialiasing: true
             color: "#cbc6bc"
             border.width: 1
             border.color: "#4a4640"
 
             PlainText {
               anchors.centerIn: parent
+              anchors.verticalCenterOffset: 1
               text: String(Math.min(9, Math.max(1, card.wpCount)))
               color: "#181614"
-              font.family: card.serifFont
+              font.family: card.monoFont
               font.pixelSize: 10
               font.bold: true
+              horizontalAlignment: Text.AlignHCenter
+              verticalAlignment: Text.AlignVCenter
             }
           }
 
@@ -227,9 +205,10 @@ Item {
             delegate: Rectangle {
               required property var modelData
               required property int index
-              width: 15
-              height: 15
-              radius: 7.5
+              width: 16
+              height: 16
+              radius: 8
+              antialiasing: true
               color: modelData
               border.width: 1
               border.color: Qt.darker(modelData, 1.65)
@@ -238,20 +217,19 @@ Item {
               Rectangle {
                 anchors.top: parent.top
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.topMargin: 1.5
+                anchors.topMargin: 2
                 width: 8
                 height: 3
                 radius: 1.5
                 color: Qt.rgba(1, 1, 1, 0.35)
               }
 
-              PlainText {
+              ManaGlyph {
                 anchors.centerIn: parent
-                text: card.manaGlyph(card.mana.pips && card.mana.pips[index] ? card.mana.pips[index] : "U")
+                width: 10
+                height: 10
+                symbol: card.mana.pips && card.mana.pips[index] ? card.mana.pips[index] : "U"
                 color: card.pipInkFor(modelData)
-                font.family: card.serifFont
-                font.pixelSize: 8
-                font.bold: true
               }
             }
           }
@@ -272,19 +250,18 @@ Item {
         }
       }
 
-      // ---- 2. ART WINDOW (Theme Wallpaper) ----
+      // ---- 2. ART WINDOW (Theme Wallpaper, aligned flush with sections, borderless) ----
       Rectangle {
         id: artFrame
         anchors.top: titleBar.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: 4
-        anchors.leftMargin: 8
-        anchors.rightMargin: 8
+        anchors.topMargin: 5
+        anchors.leftMargin: 6
+        anchors.rightMargin: 6
         height: Math.round(innerFrame.height * 0.455)
+        radius: 6
         color: card.colors.background
-        border.width: 2
-        border.color: Qt.darker(card.frame.plateBorder, 1.25)
         clip: true
 
         // Fallback gradient swatch art if theme has no wallpaper image
@@ -301,7 +278,6 @@ Item {
         Image {
           id: artImg
           anchors.fill: parent
-          anchors.margins: 1
           source: card.artUrl
           fillMode: Image.PreserveAspectCrop
           asynchronous: true
@@ -339,10 +315,10 @@ Item {
           visible: card.isActiveTheme
           anchors.top: parent.top
           anchors.right: parent.right
-          anchors.margins: 5
-          height: 16
-          width: activeLbl.implicitWidth + 10
-          radius: 3
+          anchors.margins: 6
+          height: 18
+          width: Math.round(activeLbl.implicitWidth - 0.6) + 12
+          radius: 4
           color: Qt.rgba(0.11, 0.09, 0.05, 0.88)
           border.width: 1
           border.color: "#f2c96b"
@@ -350,12 +326,16 @@ Item {
           PlainText {
             id: activeLbl
             anchors.centerIn: parent
+            anchors.horizontalCenterOffset: 0.3
+            anchors.verticalCenterOffset: 1
             text: "ACTIVE"
             color: "#ffe394"
             font.family: card.monoFont
             font.pixelSize: 8
             font.bold: true
-            font.letterSpacing: 0.8
+            font.letterSpacing: 0.6
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
           }
         }
 
@@ -364,20 +344,21 @@ Item {
           visible: card.isFavourite
           anchors.top: parent.top
           anchors.left: parent.left
-          anchors.margins: 5
+          anchors.margins: 6
           width: 18
           height: 18
           radius: 9
+          antialiasing: true
           color: Qt.rgba(0.10, 0.09, 0.06, 0.84)
           border.width: 1
           border.color: "#f0c954"
 
-          PlainText {
+          ManaGlyph {
             anchors.centerIn: parent
-            text: "★"
+            width: 12
+            height: 12
+            symbol: "M"
             color: "#ffd966"
-            font.family: card.serifFont
-            font.pixelSize: 10
           }
         }
 
@@ -386,10 +367,10 @@ Item {
           visible: card.wpCount > 1
           anchors.bottom: parent.bottom
           anchors.right: parent.right
-          anchors.margins: 5
-          height: 15
-          width: wpBadgeText.implicitWidth + 8
-          radius: 3
+          anchors.margins: 6
+          height: 16
+          width: Math.round(wpBadgeText.implicitWidth) + 10
+          radius: 4
           color: Qt.rgba(0.06, 0.07, 0.09, 0.78)
           border.width: 1
           border.color: Qt.rgba(1, 1, 1, 0.20)
@@ -397,28 +378,30 @@ Item {
           PlainText {
             id: wpBadgeText
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: 1
             text: (card.safeWpIndex + 1) + "/" + card.wpCount
             color: "#eef1f7"
             font.family: card.monoFont
             font.pixelSize: 8
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
           }
         }
       }
 
-      // ---- 3. TYPE LINE BAR (Card Type + Set Rarity Emblem) ----
+      // ---- 3. TYPE LINE BAR (Clean colored rounded rectangle, no border) ----
       Rectangle {
         id: typeBar
         anchors.top: artFrame.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: 4
+        anchors.topMargin: 5
         anchors.leftMargin: 6
         anchors.rightMargin: 6
         height: 22
-        radius: 5
+        radius: 7
+        antialiasing: true
         color: card.frame.plateBg
-        border.width: 1
-        border.color: card.frame.plateBorder
 
         // MTG Rarity Set Symbol (geometric rotated diamond shield)
         Item {
@@ -464,21 +447,20 @@ Item {
         }
       }
 
-      // ---- 4. ORACLE / PALETTE TEXT BOX ----
+      // ---- 4. ORACLE / PALETTE TEXT BOX (Clean colored rounded rectangle, no border) ----
       Rectangle {
         id: oracleBox
         anchors.top: typeBar.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.topMargin: 4
-        anchors.leftMargin: 8
-        anchors.rightMargin: 8
-        anchors.bottomMargin: 7
-        radius: 3
+        anchors.topMargin: 5
+        anchors.leftMargin: 6
+        anchors.rightMargin: 6
+        anchors.bottomMargin: 6
+        radius: 7
+        antialiasing: true
         color: card.frame.oracleBg
-        border.width: 1
-        border.color: card.frame.plateBorder
         clip: true
 
         Column {
@@ -501,19 +483,22 @@ Item {
               delegate: Rectangle {
                 required property var modelData
                 width: (parent.width - 12) / 4
-                height: card.height < 320 ? 15 : (card.height < 360 ? 17 : 20)
-                radius: 3
+                height: card.height < 320 ? 16 : (card.height < 360 ? 18 : 20)
+                radius: 4
                 color: modelData.hex
                 border.width: 1
                 border.color: Qt.rgba(1, 1, 1, 0.24)
 
                 PlainText {
                   anchors.centerIn: parent
+                  anchors.verticalCenterOffset: 1
                   text: modelData.lbl
                   color: card.pipInkFor(modelData.hex)
                   font.family: card.monoFont
                   font.pixelSize: 8
                   font.bold: true
+                  horizontalAlignment: Text.AlignHCenter
+                  verticalAlignment: Text.AlignVCenter
                 }
               }
             }
@@ -633,37 +618,30 @@ Item {
       font.letterSpacing: 0.4
     }
 
-    // ---- 7. BEVELED POWER / TOUGHNESS BOX (Contrast / Wallpapers) ----
+    // ---- 7. POWER / TOUGHNESS PILL (Clean colored rounded rectangle, no border) ----
     Rectangle {
       id: ptBox
       anchors.right: parent.right
-      anchors.rightMargin: 11
+      anchors.rightMargin: 12
       anchors.bottom: parent.bottom
-      anchors.bottomMargin: 12
-      height: 21
-      width: Math.max(46, ptText.implicitWidth + 14)
-      radius: 5
-      color: card.frame.plateBg
-      border.width: 1
-      border.color: card.isActiveTheme ? "#f2c96b" : card.frame.plateBorder
-
-      Rectangle {
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.margins: 1
-        height: 1
-        color: Qt.rgba(1, 1, 1, 0.28)
-      }
+      anchors.bottomMargin: 10
+      height: 22
+      width: Math.max(46, Math.round(ptText.implicitWidth) + 16)
+      radius: 7
+      antialiasing: true
+      color: card.isActiveTheme ? "#e6be5a" : card.frame.plateBg
 
       PlainText {
         id: ptText
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: 0.5
         text: Math.round((card.themeData && card.themeData.contrast) ? card.themeData.contrast : 7) + "/" + Math.max(1, card.wpCount)
-        color: card.frame.titleInk
+        color: card.isActiveTheme ? "#161410" : card.frame.titleInk
         font.family: card.serifFont
         font.pixelSize: 11
         font.bold: true
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
       }
     }
 
