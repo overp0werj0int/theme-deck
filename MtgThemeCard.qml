@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Layouts
 import qs.Commons as Commons
 import "DeckModel.js" as DeckModel
@@ -152,96 +151,22 @@ Item {
     surfaceColor: card.colors.surface
   }
 
-  // Main MTG card stock (90% opacity border with live GPU backdrop blur)
-  Item {
+  // Main MTG card stock (shared MtgCardFrame: 90% opacity blurred border + theme-colored body)
+  MtgCardFrame {
     id: cardBody
     visible: !card.showBack
     x: 0
     y: card.bobOffset
     width: card.width
     height: card.height
-
-    readonly property bool useGpuBackdrop: cardBody.GraphicsInfo.api !== GraphicsInfo.Software
-      && card.backdropSource !== null && card.backdropRect.width > 0 && card.backdropRect.height > 0
-    readonly property color outerColor: Qt.color(card.frame.outer)
-
-    Rectangle {
-      id: outerBlurMask
-      anchors.fill: parent
-      radius: 13
-      antialiasing: true
-      color: "#ffffff"
-      layer.enabled: cardBody.useGpuBackdrop
-      layer.smooth: true
-      visible: false
-    }
-
-    ShaderEffectSource {
-      id: borderBackdropCapture
-      anchors.fill: parent
-      visible: false
-      live: cardBody.useGpuBackdrop
-      hideSource: false
-      sourceItem: cardBody.useGpuBackdrop ? card.backdropSource : null
-      sourceRect: card.backdropRect
-    }
-
-    MultiEffect {
-      anchors.fill: parent
-      visible: cardBody.useGpuBackdrop
-      source: borderBackdropCapture
-      autoPaddingEnabled: false
-      blurEnabled: true
-      blur: 0.85
-      blurMax: 28
-      maskEnabled: true
-      maskSource: outerBlurMask
-      maskThresholdMin: 0.5
-      maskSpreadAtMin: 1.0
-    }
-
-    // Smooth 90% opacity card border tinted with theme outer color
-    Rectangle {
-      anchors.fill: parent
-      radius: 13
-      antialiasing: true
-      color: Qt.rgba(cardBody.outerColor.r, cardBody.outerColor.g, cardBody.outerColor.b, 0.90)
-    }
-
-    // Subtle metallic foil sheen across centered card
-    Rectangle {
-      anchors.fill: parent
-      anchors.margins: 1
-      radius: 12
-      visible: card.isCentered
-      gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.0) }
-        GradientStop { position: 0.35; color: Qt.rgba(1, 1, 1, 0.03) }
-        GradientStop { position: 0.50; color: Qt.rgba(1, 1, 1, 0.07) }
-        GradientStop { position: 0.65; color: Qt.rgba(1, 1, 1, 0.02) }
-        GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.0) }
-      }
-    }
-
-    // Inner MTG Mana Frame (clean theme-colored body, uniform 8px outer margin)
-    Rectangle {
-      id: innerFrame
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      anchors.topMargin: card.outerPad
-      anchors.leftMargin: card.outerPad
-      anchors.rightMargin: card.outerPad
-      anchors.bottomMargin: card.bottomStripH
-      radius: 9
-      antialiasing: true
-      gradient: Gradient {
-        GradientStop { position: 0.0; color: card.frame.frameTop }
-        GradientStop { position: 0.50; color: card.frame.frameMid }
-        GradientStop { position: 1.0; color: card.frame.frameBot }
-      }
+    frame: card.frame
+    outerRadius: 13
+    innerRadius: 9
+    outerPad: card.outerPad
+    bottomPad: card.bottomStripH
+    showSheen: card.isCentered
+    backdropSource: card.backdropSource
+    backdropRect: card.backdropRect
 
       // ---- 1. TITLE BAR (Clean colored rounded rectangle, uniform 6px grid) ----
       Rectangle {
@@ -338,8 +263,8 @@ Item {
         }
       }
 
-      // ---- 2. ART WINDOW (Theme Wallpaper, rounded radius 7 matching all card surfaces) ----
-      Item {
+      // ---- 2. ART WINDOW (Shared MtgRoundedArt, rounded radius 7 matching all card surfaces) ----
+      MtgRoundedArt {
         id: artFrame
         anchors.top: titleBar.bottom
         anchors.left: parent.left
@@ -347,121 +272,15 @@ Item {
         anchors.topMargin: card.sectionPad
         anchors.leftMargin: card.sectionPad
         anchors.rightMargin: card.sectionPad
-        height: Math.round(innerFrame.height * 0.425)
-
-        readonly property bool useGpuMask: artFrame.GraphicsInfo.api !== GraphicsInfo.Software
-
-        // Source layer containing wallpaper + recessed top/bottom gradients
-        Rectangle {
-          id: artContent
-          anchors.fill: parent
-          radius: 7
-          color: card.colors.background
-          clip: true
-          layer.enabled: artFrame.useGpuMask
-          layer.smooth: true
-          visible: !artFrame.useGpuMask
-
-          // Fallback gradient swatch art if theme has no wallpaper image
-          Rectangle {
-            anchors.fill: parent
-            radius: 7
-            visible: artImg.status !== Image.Ready
-            gradient: Gradient {
-              GradientStop { position: 0.0; color: card.colors.background }
-              GradientStop { position: 0.55; color: card.colors.surface }
-              GradientStop { position: 1.0; color: card.colors.accent }
-            }
-          }
-
-          Image {
-            id: artImg
-            anchors.fill: parent
-            source: card.artUrl
-            fillMode: Image.PreserveAspectCrop
-            clip: true
-            asynchronous: true
-            cache: true
-            smooth: true
-            // Smaller decode target for unselected hand cards speeds up scrubbing & cuts VRAM
-            sourceSize.width: card.isCentered ? 480 : 300
-            sourceSize.height: card.isCentered ? 320 : 200
-          }
-        }
-
-        // Anti-aliased rounded mask (radius 7, identical to Title / Type / Oracle sections)
-        Rectangle {
-          id: artMask
-          anchors.fill: parent
-          radius: 7
-          antialiasing: true
-          color: "#ffffff"
-          layer.enabled: artFrame.useGpuMask
-          layer.smooth: true
-          visible: false
-        }
-
-        // Hardware-accelerated GPU rounded-corner mask
-        MultiEffect {
-          anchors.fill: artContent
-          visible: artFrame.useGpuMask
-          source: artContent
-          maskEnabled: true
-          maskSource: artMask
-          maskThresholdMin: 0.5
-          maskSpreadAtMin: 1.0
-        }
-
-        // Software-backend corner-rounding fallback (unused on GPU)
-        Canvas {
-          id: artSoftCorners
-          anchors.fill: parent
-          visible: !artFrame.useGpuMask
-          antialiasing: true
-          renderStrategy: Canvas.Cooperative
-          property color topCol: card.frame.frameTop
-          property color midCol: card.frame.frameMid
-          property color botCol: card.frame.frameBot
-          onTopColChanged: requestPaint()
-          onMidColChanged: requestPaint()
-          onBotColChanged: requestPaint()
-          onWidthChanged: requestPaint()
-          onHeightChanged: requestPaint()
-          onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            ctx.clearRect(0, 0, width, height)
-            var r = 7
-            var w = width
-            var h = height
-            var yOff = artFrame.y
-            var fullH = Math.max(1, innerFrame.height)
-            var grad = ctx.createLinearGradient(0, -yOff, 0, fullH - yOff)
-            grad.addColorStop(0.0, topCol)
-            grad.addColorStop(0.5, midCol)
-            grad.addColorStop(1.0, botCol)
-            ctx.fillStyle = grad
-            ctx.beginPath()
-            // Outer rectangle (clockwise)
-            ctx.moveTo(0, 0)
-            ctx.lineTo(w, 0)
-            ctx.lineTo(w, h)
-            ctx.lineTo(0, h)
-            ctx.closePath()
-            // Inner rounded rectangle (counter-clockwise cutout for nonzero winding)
-            ctx.moveTo(0, r)
-            ctx.lineTo(0, h - r)
-            ctx.arcTo(0, h, r, h, r)
-            ctx.lineTo(w - r, h)
-            ctx.arcTo(w, h, w, h - r, r)
-            ctx.lineTo(w, r)
-            ctx.arcTo(w, 0, w - r, 0, r)
-            ctx.lineTo(r, 0)
-            ctx.arcTo(0, 0, 0, r, r)
-            ctx.closePath()
-            ctx.fill()
-          }
-        }
+        height: Math.round(cardBody.innerFrame.height * 0.425)
+        artUrl: card.artUrl
+        colors: card.colors
+        frame: card.frame
+        cornerRadius: 7
+        decodeWidth: card.isCentered ? 480 : 300
+        decodeHeight: card.isCentered ? 320 : 200
+        frameYOffset: artFrame.y
+        frameHeight: cardBody.innerFrame.height
 
         // Active theme mythic badge (top-right inside art)
         Rectangle {
@@ -736,84 +555,85 @@ Item {
           }
         }
       }
-    }
 
     // ---- 5–7. UNIFIED BOTTOM STRIP (Collector · Holofoil · P/T on one centerline) ----
-    Item {
-      id: bottomStrip
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      anchors.leftMargin: card.outerPad + card.sectionPad
-      anchors.rightMargin: card.outerPad + card.sectionPad
-      height: card.bottomStripH
-
-      // Collector info (left-aligned with card sections)
-      PlainText {
+    outerOverlay: [
+      Item {
+        id: bottomStrip
         anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: 0.5
-        text: card.width < 235
-          ? (card.padCollector(card.deckIndex + 1) + "/" + card.padCollector(card.deckCount) + " · " + card.mana.identity)
-          : (card.padCollector(card.deckIndex + 1) + "/" + card.padCollector(card.deckCount) + " · OMR · " + card.mana.identity)
-        color: card.frame.collectorInk
-        font.family: card.monoFont
-        font.pixelSize: 8
-        font.letterSpacing: 0.2
-      }
-
-      // Holofoil oval stamp (centered horizontally & vertically in bottom strip)
-      Rectangle {
-        visible: card.isLegendary
-        anchors.centerIn: parent
-        width: 20
-        height: 9
-        radius: 4.5
-        border.width: 1
-        border.color: card.isActiveTheme ? "#ffe296" : "#d9c27a"
-        gradient: Gradient {
-          orientation: Gradient.Horizontal
-          GradientStop { position: 0.0; color: "#8c6d2c" }
-          GradientStop { position: 0.35; color: "#f7df94" }
-          GradientStop { position: 0.65; color: "#c2e6f5" }
-          GradientStop { position: 1.0; color: "#8a6b2b" }
-        }
-      }
-
-      // Power / Toughness pill (right-aligned with card sections)
-      Rectangle {
-        id: ptBox
         anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        height: 18
-        width: Math.max(42, Math.round(ptText.implicitWidth) + 14)
-        radius: 6
-        antialiasing: true
-        color: card.isActiveTheme ? "#e6be5a" : card.frame.plateBg
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: card.outerPad + card.sectionPad
+        anchors.rightMargin: card.outerPad + card.sectionPad
+        height: card.bottomStripH
 
+        // Collector info (left-aligned with card sections)
         PlainText {
-          id: ptText
-          anchors.centerIn: parent
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
           anchors.verticalCenterOffset: 0.5
-          text: Math.round((card.themeData && card.themeData.contrast) ? card.themeData.contrast : 7) + "/" + Math.max(1, card.wpCount)
-          color: card.isActiveTheme ? "#161410" : card.frame.titleInk
-          font.family: card.serifFont
-          font.pixelSize: 10
-          font.bold: true
-          horizontalAlignment: Text.AlignHCenter
-          verticalAlignment: Text.AlignVCenter
+          text: card.width < 235
+            ? (card.padCollector(card.deckIndex + 1) + "/" + card.padCollector(card.deckCount) + " · " + card.mana.identity)
+            : (card.padCollector(card.deckIndex + 1) + "/" + card.padCollector(card.deckCount) + " · OMR · " + card.mana.identity)
+          color: card.frame.collectorInk
+          font.family: card.monoFont
+          font.pixelSize: 8
+          font.letterSpacing: 0.2
+        }
+
+        // Holofoil oval stamp (centered horizontally & vertically in bottom strip)
+        Rectangle {
+          visible: card.isLegendary
+          anchors.centerIn: parent
+          width: 20
+          height: 9
+          radius: 4.5
+          border.width: 1
+          border.color: card.isActiveTheme ? "#ffe296" : "#d9c27a"
+          gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: "#8c6d2c" }
+            GradientStop { position: 0.35; color: "#f7df94" }
+            GradientStop { position: 0.65; color: "#c2e6f5" }
+            GradientStop { position: 1.0; color: "#8a6b2b" }
+          }
+        }
+
+        // Power / Toughness pill (right-aligned with card sections)
+        Rectangle {
+          id: ptBox
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          height: 18
+          width: Math.max(42, Math.round(ptText.implicitWidth) + 14)
+          radius: 6
+          antialiasing: true
+          color: card.isActiveTheme ? "#e6be5a" : card.frame.plateBg
+
+          PlainText {
+            id: ptText
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: 0.5
+            text: Math.round((card.themeData && card.themeData.contrast) ? card.themeData.contrast : 7) + "/" + Math.max(1, card.wpCount)
+            color: card.isActiveTheme ? "#161410" : card.frame.titleInk
+            font.family: card.serifFont
+            font.pixelSize: 10
+            font.bold: true
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+          }
+        }
+      },
+
+      MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: function(mouse) {
+          if (mouse.button === Qt.RightButton) card.favouriteToggled()
+          else card.cardClicked()
         }
       }
-    }
-
-    MouseArea {
-      anchors.fill: parent
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
-      onClicked: function(mouse) {
-        if (mouse.button === Qt.RightButton) card.favouriteToggled()
-        else card.cardClicked()
-      }
-    }
+    ]
   }
 }

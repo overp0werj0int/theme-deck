@@ -17,6 +17,7 @@ const {
   cardTransform,
   cardFlightTransform,
   cardDealOrder,
+  wallpaperWingLayout,
   themeMatchesColor,
   pickRandomIndex,
   manaFrameFor,
@@ -155,6 +156,48 @@ for (const [deckCount, sel] of [
   assert.equal(cardDealOrder(sel, sel, deckCount, 7), 1.0, `elevated selected card lands last for (${deckCount}, ${sel})`);
 }
 assert.equal(cardDealOrder(0, 0, 1, 7), 0, "single-card deck deals immediately");
+
+// 4b. Landscape wallpaper wing layout: fixed card size, quarter-table stacking, hover unstacking
+const wpOpts = {
+  cardW: 130,
+  cardH: 86,
+  gapX: 10,
+  gapY: 10,
+  quarterW: 416,
+  quarterH: 256,
+  maxExpandW: 520,
+  maxExpandH: 576,
+};
+const wpOne = wallpaperWingLayout(1, { ...wpOpts, hovered: false });
+assert.equal(wpOne.isStacked, false);
+assert.equal(wpOne.width, 130);
+assert.equal(wpOne.height, 86);
+
+const wpSix = wallpaperWingLayout(6, { ...wpOpts, hovered: false });
+assert.equal(wpSix.fitCols, 3);
+assert.equal(wpSix.fitRows, 2);
+assert.equal(wpSix.capacity, 6);
+assert.equal(wpSix.isStacked, false);
+assert.equal(wpSix.items[3].y, 96, "unstacked second row has full cardH + gapY stride");
+
+const wpNineStacked = wallpaperWingLayout(9, { ...wpOpts, hovered: false });
+assert.equal(wpNineStacked.isStacked, true);
+assert.equal(wpNineStacked.unstacked, false);
+assert.ok(wpNineStacked.width <= wpOpts.quarterW, "stacked wing fits inside quarter width");
+assert.ok(wpNineStacked.height <= wpOpts.quarterH, "stacked wing fits inside quarter height");
+assert.ok(wpNineStacked.items[3].y < 86, "stacked rows overlap vertically like MTG Arena piles");
+
+const wpNineHovered = wallpaperWingLayout(9, { ...wpOpts, hovered: true });
+assert.equal(wpNineHovered.isStacked, true);
+assert.equal(wpNineHovered.unstacked, true);
+assert.equal(wpNineHovered.items[3].y, 96, "hovered stack fans out to full non-overlapping row stride");
+assert.equal(wpNineHovered.items[6].y, 192, "third row fully uncovered on hover");
+
+const wpTwentyStacked = wallpaperWingLayout(20, { ...wpOpts, hovered: false });
+assert.ok(wpTwentyStacked.height <= wpOpts.quarterH, "even 20-card stack stays bounded in quarter height");
+const wpTwentyHovered = wallpaperWingLayout(20, { ...wpOpts, hovered: true });
+assert.ok(wpTwentyHovered.width <= wpOpts.maxExpandW, "expanded 20-card grid stays clear of center card");
+assert.ok(wpTwentyHovered.height <= wpOpts.maxExpandH, "expanded 20-card grid fits table height");
 
 // 5. Random pick avoids current index
 for (let i = 0; i < 20; i++) {

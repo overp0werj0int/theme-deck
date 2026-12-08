@@ -550,3 +550,97 @@ function cardDealOrder(slotDeckIndex, selectedIndex, deckCount, maxVisible) {
     : (slotDeckIndex - minIdx - 1)
   return rank / (totalVisible - 1)
 }
+
+// Fixed-size landscape wallpaper card layout with MTG Arena vertical stacking when
+// cards exceed the available quarter of the table, and temporary unstacking on hover.
+function wallpaperWingLayout(count, opts) {
+  var o = opts || {}
+  var n = Math.max(0, Math.floor(count || 0))
+  var cardW = Math.max(24, Math.round(o.cardW || 130))
+  var cardH = Math.max(16, Math.round(o.cardH || 86))
+  var gapX = Math.max(0, Math.round(o.gapX !== undefined ? o.gapX : 10))
+  var gapY = Math.max(0, Math.round(o.gapY !== undefined ? o.gapY : 10))
+  var quarterW = Math.max(cardW, Math.round(o.quarterW || 416))
+  var quarterH = Math.max(cardH, Math.round(o.quarterH || 240))
+  var maxExpandW = Math.max(quarterW, Math.round(o.maxExpandW || quarterW))
+  var maxExpandH = Math.max(quarterH, Math.round(o.maxExpandH || quarterH))
+  var hovered = !!o.hovered
+
+  var fitCols = Math.max(1, Math.floor((quarterW + gapX) / (cardW + gapX)))
+  var fitRows = Math.max(1, Math.floor((quarterH + gapY) / (cardH + gapY)))
+  var capacity = fitCols * fitRows
+  var isStacked = n > capacity
+
+  if (n === 0) {
+    return {
+      cols: 0, rows: 0, fitCols: fitCols, fitRows: fitRows, capacity: capacity,
+      isStacked: false, unstacked: false, width: 0, height: 0, items: []
+    }
+  }
+
+  var cols = 1
+  var rows = 1
+  var stepX = cardW + gapX
+  var stepY = cardH + gapY
+  var staggerX = 0
+  var unstacked = isStacked && hovered
+
+  if (!isStacked) {
+    cols = Math.min(n, fitCols)
+    rows = Math.ceil(n / cols)
+  } else if (!hovered) {
+    // Stacked inside the quarter: vertical MTG Arena card piles in fitCols columns
+    cols = fitCols
+    rows = Math.ceil(n / cols)
+    var maxStackStep = Math.max(14, Math.round(cardH * 0.42))
+    var availSpan = Math.max(0, quarterH - cardH)
+    stepY = rows > 1 ? Math.max(12, Math.min(maxStackStep, Math.floor(availSpan / (rows - 1)))) : 0
+    var maxStagger = rows > 1
+      ? Math.floor(Math.max(0, quarterW - ((cols - 1) * stepX + cardW)) / (rows - 1))
+      : 0
+    staggerX = Math.min(3, maxStagger)
+  } else {
+    // Temporarily unstacked on hover: fan rows open cleanly inside maxExpandW x maxExpandH
+    var maxExpandCols = Math.max(fitCols, Math.floor((maxExpandW + gapX) / (cardW + gapX)))
+    cols = fitCols
+    rows = Math.ceil(n / cols)
+    while (cols < maxExpandCols && (rows * cardH + Math.max(0, rows - 1) * gapY) > maxExpandH) {
+      cols++
+      rows = Math.ceil(n / cols)
+    }
+    var fullH = rows * cardH + Math.max(0, rows - 1) * gapY
+    if (rows > 1 && fullH > maxExpandH) {
+      stepY = Math.max(Math.round(cardH * 0.55), Math.floor((maxExpandH - cardH) / (rows - 1)))
+    }
+  }
+
+  var rowStaggerSpan = Math.max(0, rows - 1) * staggerX
+  var totalW = Math.max(0, cols - 1) * stepX + cardW + rowStaggerSpan
+  var totalH = Math.max(0, rows - 1) * stepY + cardH
+  var items = []
+  for (var i = 0; i < n; i++) {
+    var col = i % cols
+    var row = Math.floor(i / cols)
+    items.push({
+      index: i,
+      col: col,
+      row: row,
+      x: col * stepX + row * staggerX,
+      y: row * stepY,
+      z: row * cols + col + 1
+    })
+  }
+
+  return {
+    cols: cols,
+    rows: rows,
+    fitCols: fitCols,
+    fitRows: fitRows,
+    capacity: capacity,
+    isStacked: isStacked,
+    unstacked: unstacked,
+    width: totalW,
+    height: totalH,
+    items: items
+  }
+}

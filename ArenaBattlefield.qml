@@ -683,86 +683,38 @@ Item {
         }
       }
 
-      // ---- 2B. OPPONENT'S HALF (TOP-LEFT): SMALLER MIRRORED BORDERLESS WALLPAPERS GRID ----
-      Column {
+      // ---- 2B. OPPONENT'S HALF (TOP-LEFT): FIXED-SIZE LANDSCAPE WALLPAPER CARDS (STACKS WHEN > QUARTER) ----
+      WallpaperDeckWing {
         id: opponentWallpapersWing
         visible: arena.activeTheme !== null && arena.opponentWallpapers.length > 0
         anchors.left: parent.left
-        anchors.leftMargin: 38
+        anchors.leftMargin: 36
         y: tableSurface.arenaTop + 20
-        width: Math.min(256, Math.round(tableSurface.width * 0.20))
-        spacing: 8
         opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
-        z: 22
+        z: isUnstackedNow ? 52 : 22
 
-        property real floatY: 0
-        SequentialAnimation on floatY {
-          running: arena.animateCard && arena.visible && arena.activeTheme !== null && Commons.Style.duration(100) > 0
-          loops: Animation.Infinite
-          NumberAnimation { from: -3; to: 0; duration: 2500; easing.type: Easing.InOutSine }
-          NumberAnimation { from: 0; to: -3; duration: 2500; easing.type: Easing.InOutSine }
-        }
+        themeData: arena.activeTheme
+        wallpapers: arena.opponentWallpapers
+        selectedIndex: 0
+        interactive: false
+        animateFloat: arena.animateCard
+        isLightTheme: arena.focusedIsLight
 
-        readonly property int wpCount: arena.opponentWallpapers.length
-        readonly property int gridCols: wpCount <= 1 ? 1 : (wpCount <= 4 ? 2 : 3)
-        readonly property int tileGap: 9
-        readonly property int tileWidth: Math.floor((width - (gridCols - 1) * tileGap) / gridCols)
-        readonly property int tileHeight: Math.round(tileWidth * 0.62)
+        cardWidth: 102
+        cardHeight: 68
+        cardGap: 8
+        outerPad: 4
+        sectionPad: 4
+        outerRadius: 8
+        innerRadius: 5
+        artRadius: 3.5
+        decodeWidth: 240
+        decodeHeight: 150
 
-        Grid {
-          anchors.left: parent.left
-          columns: opponentWallpapersWing.gridCols
-          columnSpacing: opponentWallpapersWing.tileGap
-          rowSpacing: opponentWallpapersWing.tileGap
-
-          Repeater {
-            model: arena.opponentWallpapers
-            delegate: Item {
-              id: oppWpCard
-              required property var modelData
-              required property int index
-              readonly property bool isElevated: index === 0
-
-              width: opponentWallpapersWing.tileWidth
-              height: opponentWallpapersWing.tileHeight
-              z: isElevated ? 10 : 1
-
-              SoftShadow {
-                anchors.centerIn: parent
-                width: parent.width * (oppWpCard.isElevated ? 0.96 : 0.90)
-                height: parent.height * (oppWpCard.isElevated ? 0.90 : 0.86)
-                offset: Qt.vector2d(0, oppWpCard.isElevated ? (8 - opponentWallpapersWing.floatY * 0.4) : 3)
-                radius: 3
-                blur: oppWpCard.isElevated ? 22 : 10
-                spread: -1
-                color: Qt.rgba(0, 0, 0, oppWpCard.isElevated
-                  ? (arena.focusedIsLight ? 0.28 : 0.64)
-                  : (arena.focusedIsLight ? 0.14 : 0.36))
-              }
-
-              Item {
-                x: 0
-                y: oppWpCard.isElevated ? (-7 + opponentWallpapersWing.floatY) : (opponentWallpapersWing.floatY * 0.25)
-                width: parent.width
-                height: parent.height
-                scale: oppWpCard.isElevated ? 1.07 : 0.96
-
-                Image {
-                  anchors.fill: parent
-                  source: DeckModel.fileUrl(modelData)
-                  fillMode: Image.PreserveAspectCrop
-                  clip: true
-                  asynchronous: true
-                  cache: true
-                  smooth: true
-                  sourceSize.width: 240
-                  sourceSize.height: 150
-                  opacity: oppWpCard.isElevated ? 1.0 : 0.78
-                }
-              }
-            }
-          }
-        }
+        quarterWidth: Math.min(326, Math.round(tableSurface.width * 0.245))
+        quarterHeight: Math.max(68, Math.round((tableSurface.halfH - 64) * 0.78))
+        maxExpandWidth: Math.max(quarterWidth, Math.round(tableSurface.width * 0.5 - arena.playedCardWidth * 0.40 - 52))
+        maxExpandHeight: Math.max(quarterHeight, tableSurface.arenaH - 120)
       }
 
       // ---- 2C. OPPONENT'S HALF (TOP-RIGHT): SMALLER MIRRORED FLOATING MANA ORBS ----
@@ -1125,113 +1077,40 @@ Item {
         }
       }
 
-      // ---- 5. BOTTOM-RIGHT CORNER: BORDERLESS FLOATING LANDSCAPE WALLPAPER CARDS GRID ----
-      Column {
+      // ---- 5. BOTTOM-RIGHT CORNER: FIXED-SIZE LANDSCAPE WALLPAPER CARDS (STACKS WHEN > QUARTER, UNSTACKS ON HOVER) ----
+      WallpaperDeckWing {
         id: rightWing
         visible: arena.selectedTheme !== null && arena.themeWallpapers.length > 0
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.rightMargin: 38
-        anchors.bottomMargin: 42
-        width: Math.min(348, Math.round(tableSurface.width * 0.268))
-        spacing: 10
-        z: 25
+        anchors.rightMargin: 36
+        anchors.bottomMargin: 38
+        z: isUnstackedNow ? 55 : 25
 
-        // Soft ambient float bob matching the levitating orbs on the left
-        property real floatY: 0
-        SequentialAnimation on floatY {
-          running: arena.animateCard && arena.visible && Commons.Style.duration(100) > 0
-          loops: Animation.Infinite
-          NumberAnimation { from: 0; to: -4; duration: 2400; easing.type: Easing.InOutSine }
-          NumberAnimation { from: -4; to: 0; duration: 2400; easing.type: Easing.InOutSine }
-        }
+        themeData: arena.selectedTheme
+        wallpapers: arena.themeWallpapers
+        selectedIndex: arena.wallpaperIndex
+        interactive: true
+        animateFloat: arena.animateCard
+        isLightTheme: arena.focusedIsLight
 
-        readonly property int wpCount: arena.themeWallpapers.length
-        readonly property int gridCols: wpCount <= 1 ? 1 : (wpCount <= 4 ? 2 : 3)
-        readonly property int tileGap: 12
-        readonly property int tileWidth: Math.floor((width - (gridCols - 1) * tileGap) / gridCols)
-        readonly property int tileHeight: Math.round(tileWidth * 0.62)
+        cardWidth: 130
+        cardHeight: 86
+        cardGap: 10
+        outerPad: 5
+        sectionPad: 5
+        outerRadius: 9
+        innerRadius: 6
+        artRadius: 4
+        decodeWidth: 320
+        decodeHeight: 200
 
-        Grid {
-          id: wpGrid
-          anchors.right: parent.right
-          columns: rightWing.gridCols
-          columnSpacing: rightWing.tileGap
-          rowSpacing: rightWing.tileGap
+        quarterWidth: Math.min(416, Math.round(tableSurface.width * 0.31))
+        quarterHeight: Math.max(86, tableSurface.halfH - 64)
+        maxExpandWidth: Math.max(quarterWidth, Math.round(tableSurface.width * 0.5 - arena.playedCardWidth * 0.5 - 50))
+        maxExpandHeight: Math.max(quarterHeight, tableSurface.arenaH - 64)
 
-          Repeater {
-            model: arena.themeWallpapers
-            delegate: Item {
-              id: wpCard
-              required property var modelData
-              required property int index
-              readonly property bool isSelectedWp: index === arena.wallpaperIndex
-
-              width: rightWing.tileWidth
-              height: rightWing.tileHeight
-              z: isSelectedWp ? 12 : (wpArea.containsMouse ? 6 : 1)
-
-              readonly property real targetLift: isSelectedWp ? -10 : (wpArea.containsMouse ? -4 : 0)
-              property real liftOffset: targetLift
-              Behavior on liftOffset { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
-
-              readonly property real bobContribution: isSelectedWp
-                ? rightWing.floatY
-                : (wpArea.containsMouse ? rightWing.floatY * 0.45 : rightWing.floatY * 0.25)
-
-              // Grounded blurred shadow on the playmat (deepens & softens as the selected card elevates)
-              SoftShadow {
-                anchors.centerIn: parent
-                width: parent.width * (wpCard.isSelectedWp ? 0.98 : 0.92)
-                height: parent.height * (wpCard.isSelectedWp ? 0.92 : 0.88)
-                offset: Qt.vector2d(0, wpCard.isSelectedWp ? (10 - rightWing.floatY * 0.45) : (wpArea.containsMouse ? 6 : 3))
-                radius: 4
-                blur: wpCard.isSelectedWp ? 30 : (wpArea.containsMouse ? 18 : 12)
-                spread: wpCard.isSelectedWp ? -1 : -2
-                color: Qt.rgba(0, 0, 0, wpCard.isSelectedWp
-                  ? (arena.focusedIsLight ? 0.30 : 0.68)
-                  : (wpArea.containsMouse
-                      ? (arena.focusedIsLight ? 0.22 : 0.50)
-                      : (arena.focusedIsLight ? 0.16 : 0.38)))
-                Behavior on blur { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
-              }
-
-              // Floating borderless landscape image card (selection shown purely via physical elevation)
-              Item {
-                id: wpLift
-                x: 0
-                y: wpCard.liftOffset + wpCard.bobContribution
-                width: parent.width
-                height: parent.height
-                scale: wpCard.isSelectedWp ? 1.08 : (wpArea.containsMouse ? 1.03 : 0.96)
-
-                Behavior on scale { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
-
-                Image {
-                  anchors.fill: parent
-                  source: DeckModel.fileUrl(modelData)
-                  fillMode: Image.PreserveAspectCrop
-                  clip: true
-                  asynchronous: true
-                  cache: true
-                  smooth: true
-                  sourceSize.width: 320
-                  sourceSize.height: 200
-                  opacity: wpCard.isSelectedWp ? 1.0 : (wpArea.containsMouse ? 0.95 : 0.78)
-                  Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(160); easing.type: Easing.OutCubic } }
-                }
-              }
-
-              MouseArea {
-                id: wpArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: arena.wallpaperSelected(index)
-              }
-            }
-          }
-        }
+        onWallpaperSelected: function(idx) { arena.wallpaperSelected(idx) }
       }
     }
   }
