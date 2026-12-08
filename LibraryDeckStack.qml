@@ -31,6 +31,7 @@ Item {
   // Deep grounded blurred shadow under the fat deck stack
   SoftShadow {
     anchors.fill: parent
+    cached: true
     offset: Qt.vector2d(-stack.xStackSign * 4, 14)
     radius: stack.cardRadius
     blur: 28

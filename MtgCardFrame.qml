@@ -28,8 +28,12 @@ Item {
     && shell.backdropRect.height > 0
   readonly property color outerColor: Qt.color((frame && frame.outer) ? frame.outer : "#13151d")
 
-  // Only instantiate GPU backdrop blur pipeline for the active centered card that passes backdropSource
+  property string backdropVersion: ""
+
+  // Only instantiate GPU backdrop blur pipeline for the active centered card;
+  // capture on demand (live: false) instead of re-rendering the full battlefield 60x/sec
   Loader {
+    id: backdropLoader
     anchors.fill: parent
     active: shell.useGpuBackdrop
     sourceComponent: Item {
@@ -50,10 +54,20 @@ Item {
         id: borderBackdropCapture
         anchors.fill: parent
         visible: false
-        live: true
+        live: false
         hideSource: false
         sourceItem: shell.backdropSource
         sourceRect: shell.backdropRect
+        Component.onCompleted: Qt.callLater(scheduleUpdate)
+        onSourceItemChanged: Qt.callLater(scheduleUpdate)
+        onSourceRectChanged: Qt.callLater(scheduleUpdate)
+      }
+
+      Connections {
+        target: shell
+        function onBackdropVersionChanged() {
+          Qt.callLater(borderBackdropCapture.scheduleUpdate)
+        }
       }
 
       MultiEffect {

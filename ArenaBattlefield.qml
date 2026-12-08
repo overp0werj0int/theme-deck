@@ -289,6 +289,7 @@ Item {
     // Soft blurred cast shadow underneath the angled playing table
     SoftShadow {
       anchors.fill: tableSurface
+      cached: true
       offset: Qt.vector2d(0, 20)
       radius: 14
       blur: 42
@@ -330,19 +331,27 @@ Item {
         GradientStop { position: 1.00; color: Qt.rgba(arena.focusedBg.r, arena.focusedBg.g, arena.focusedBg.b, arena.focusedIsLight ? 0.95 : 0.94) }
       }
 
-      readonly property int arenaTop: 18
-      readonly property int arenaBottom: tableSurface.height - 16
+      readonly property int frameInset: 18
+      readonly property int cornerPadX: 20
+      readonly property int cornerPadY: 22
+      readonly property int arenaLeft: frameInset
+      readonly property int arenaRight: tableSurface.width - frameInset
+      readonly property int arenaTop: frameInset
+      readonly property int arenaBottom: tableSurface.height - frameInset
+      readonly property int arenaW: Math.max(200, arenaRight - arenaLeft)
       readonly property int arenaH: Math.max(200, arenaBottom - arenaTop)
       readonly property int halfH: Math.round(arenaH / 2)
       readonly property int arenaMidY: arenaTop + halfH
+      readonly property int altarSize: Math.round(Math.min(arenaW * 0.22, halfH * 0.82, 232))
+      readonly property int wingQuarterW: Math.min(arena.tableCardHeight * 2 + 28, Math.round(arenaW * 0.365))
+      readonly property int wingQuarterH: Math.max(arena.tableCardWidth, halfH - cornerPadY - 14)
 
-      // Inner engraved playmat frame border (starts below inlaid top console)
+      // Inner engraved playmat frame border (exact symmetric frameInset on all 4 sides)
       Rectangle {
-        anchors.fill: parent
-        anchors.topMargin: tableSurface.arenaTop
-        anchors.bottomMargin: 16
-        anchors.leftMargin: 18
-        anchors.rightMargin: 18
+        x: tableSurface.arenaLeft
+        y: tableSurface.arenaTop
+        width: tableSurface.arenaW
+        height: tableSurface.arenaH
         radius: 10
         color: "transparent"
         border.width: 1
@@ -351,34 +360,34 @@ Item {
 
       // Subtle darker tint on opponent's top half so the two territories read cleanly
       Rectangle {
-        x: 19
+        x: tableSurface.arenaLeft + 1
         y: tableSurface.arenaTop + 1
-        width: tableSurface.width - 38
+        width: tableSurface.arenaW - 2
         height: tableSurface.halfH - 1
         radius: 9
         color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.04 : 0.14)
       }
 
-      // Battlefield vertical lane lines
+      // Battlefield vertical lane lines (exact equal sixths inside the inner playmat frame)
       Repeater {
-        model: [0.16, 0.33, 0.50, 0.67, 0.84]
+        model: [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6]
         delegate: Rectangle {
           required property real modelData
-          x: Math.round(tableSurface.width * modelData)
+          x: Math.round(tableSurface.arenaLeft + tableSurface.arenaW * modelData)
           y: tableSurface.arenaTop
           width: 1
           height: tableSurface.arenaH
           color: Qt.rgba(arena.focusedFg.r, arena.focusedFg.g, arena.focusedFg.b, arena.focusedIsLight ? 0.09 : 0.08)
         }
       }
-      // Quarter-field horizontal lane lines inside opponent half and our half
+      // Quarter-field horizontal lane lines at exact midpoints of opponent half and player half
       Repeater {
         model: [0.25, 0.75]
         delegate: Rectangle {
           required property real modelData
-          x: 18
+          x: tableSurface.arenaLeft
           y: Math.round(tableSurface.arenaTop + tableSurface.arenaH * modelData)
-          width: tableSurface.width - 36
+          width: tableSurface.arenaW
           height: 1
           color: Qt.rgba(arena.focusedFg.r, arena.focusedFg.g, arena.focusedFg.b, arena.focusedIsLight ? 0.09 : 0.08)
         }
@@ -387,9 +396,9 @@ Item {
       // Centerline Battlefield Divider splitting Opponent's Half (top) and Our Half (bottom)
       Rectangle {
         id: centerDivider
-        x: 18
+        x: tableSurface.arenaLeft
         y: tableSurface.arenaMidY - 1
-        width: tableSurface.width - 36
+        width: tableSurface.arenaW
         height: 2
         z: 10
         gradient: Gradient {
@@ -401,28 +410,47 @@ Item {
           GradientStop { position: 1.00; color: Qt.rgba(arena.focusedAccent.r, arena.focusedAccent.g, arena.focusedAccent.b, 0.14) }
         }
       }
-      Rectangle {
+      // Crisp vector diamond emblem at the exact geometric center of the battlefield
+      Canvas {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: tableSurface.arenaMidY - 5
-        width: 10
-        height: 10
-        rotation: 45
-        radius: 2
+        y: tableSurface.arenaMidY - 7
+        width: 14
+        height: 14
         z: 11
-        color: arena.focusedBg
-        border.width: 2
-        border.color: arena.focusedAccent
+        antialiasing: true
+        renderStrategy: Canvas.Cooperative
+        property color fillCol: arena.focusedBg
+        property color strokeCol: arena.focusedAccent
+        onFillColChanged: requestPaint()
+        onStrokeColChanged: requestPaint()
+        onPaint: {
+          var ctx = getContext("2d")
+          ctx.reset()
+          ctx.clearRect(0, 0, width, height)
+          var cx = width * 0.5, cy = height * 0.5, r = 5.2
+          ctx.beginPath()
+          ctx.moveTo(cx, cy - r)
+          ctx.lineTo(cx + r, cy)
+          ctx.lineTo(cx, cy + r)
+          ctx.lineTo(cx - r, cy)
+          ctx.closePath()
+          ctx.fillStyle = fillCol
+          ctx.fill()
+          ctx.lineWidth = 1.8
+          ctx.lineJoin = "miter"
+          ctx.strokeStyle = strokeCol
+          ctx.stroke()
+        }
       }
 
       // ---- OPPONENT'S HALF (TOP HALF): ACTIVE THEME SUMMONING CIRCLE ----
       Item {
         id: opponentAltar
         visible: arena.activeTheme !== null
-        readonly property int oppAltarSize: Math.round(Math.min(tableSurface.width * 0.22, tableSurface.halfH * 0.84, 224))
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(tableSurface.arenaTop + tableSurface.halfH * 0.50 - oppAltarSize / 2)
-        width: oppAltarSize
-        height: oppAltarSize
+        y: Math.round(tableSurface.arenaTop + tableSurface.halfH * 0.50 - height / 2)
+        width: tableSurface.altarSize
+        height: tableSurface.altarSize
         opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
         z: 12
 
@@ -446,8 +474,8 @@ Item {
 
         Rectangle {
           anchors.centerIn: parent
-          width: parent.width * 0.62
-          height: parent.height * 0.62
+          width: parent.width * 0.64
+          height: parent.height * 0.64
           radius: width / 2
           color: "transparent"
           border.width: 1
@@ -455,14 +483,13 @@ Item {
         }
       }
 
-      // ---- OUR HALF (BOTTOM HALF): PLAYER SUMMONING ALTAR / CAST LANDING POINT ----
+      // ---- OUR HALF (BOTTOM HALF): PLAYER SUMMONING ALTAR (EXACT MIRROR OF OPPONENT ALTAR) ----
       Item {
         id: altarCenter
-        readonly property int altarSize: Math.round(Math.min(tableSurface.width * 0.24, tableSurface.halfH * 0.86, 246))
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(tableSurface.arenaMidY + tableSurface.halfH * 0.44 - altarSize / 2)
-        width: altarSize
-        height: altarSize
+        y: Math.round(tableSurface.arenaMidY + tableSurface.halfH * 0.50 - height / 2)
+        width: tableSurface.altarSize
+        height: tableSurface.altarSize
         z: 12
 
         Rectangle {
@@ -475,8 +502,8 @@ Item {
 
         Rectangle {
           anchors.centerIn: parent
-          width: parent.width * 0.86
-          height: parent.height * 0.86
+          width: parent.width * 0.84
+          height: parent.height * 0.84
           radius: width / 2
           color: "transparent"
           border.width: 2
@@ -485,8 +512,8 @@ Item {
 
         Rectangle {
           anchors.centerIn: parent
-          width: parent.width * 0.66
-          height: parent.height * 0.66
+          width: parent.width * 0.64
+          height: parent.height * 0.64
           radius: width / 2
           color: "transparent"
           border.width: 1
@@ -656,13 +683,12 @@ Item {
         }
       }
 
-      // ---- 2B. OPPONENT'S HALF (TOP-LEFT): REAL-SIZE LANDSCAPE WALLPAPER CARDS (STACKS WHEN > QUARTER) ----
+      // ---- 2B. OPPONENT'S HALF (TOP-LEFT): EXACT CORNER-MIRRORED LANDSCAPE WALLPAPER CARDS ----
       WallpaperDeckWing {
         id: opponentWallpapersWing
         visible: arena.activeTheme !== null && arena.opponentWallpapers.length > 0
-        anchors.left: parent.left
-        anchors.leftMargin: 34
-        y: tableSurface.arenaTop + 20
+        x: tableSurface.arenaLeft + tableSurface.cornerPadX
+        y: tableSurface.arenaTop + tableSurface.cornerPadY
         opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
         z: isUnstackedNow ? 58 : 22
 
@@ -684,20 +710,19 @@ Item {
         decodeWidth: 440
         decodeHeight: 320
 
-        quarterWidth: Math.min(arena.tableCardHeight * 2 + 28, Math.round(tableSurface.width * 0.355))
-        quarterHeight: Math.max(arena.tableCardWidth, tableSurface.halfH - 42)
-        maxExpandWidth: Math.max(quarterWidth, Math.round(tableSurface.width * 0.5 - arena.playedCardWidth * 0.5 - 48))
-        maxExpandHeight: Math.max(quarterHeight, tableSurface.arenaH - 42)
+        quarterWidth: tableSurface.wingQuarterW
+        quarterHeight: tableSurface.wingQuarterH
+        maxExpandWidth: Math.max(quarterWidth, Math.round(tableSurface.arenaW * 0.5 - arena.playedCardWidth * 0.5 - tableSurface.cornerPadX - 18))
+        maxExpandHeight: Math.max(quarterHeight, tableSurface.arenaH - 2 * tableSurface.cornerPadY)
         anchorBottom: false
       }
 
-      // ---- 2C. OPPONENT'S HALF (TOP-RIGHT CORNER): FACE-DOWN OPPONENT LIBRARY DECK (SAME REAL CARD SIZE) ----
+      // ---- 2C. OPPONENT'S HALF (TOP-RIGHT CORNER): EXACT CORNER-MIRRORED LIBRARY DECK ----
       LibraryDeckStack {
         id: opponentDeckStack
         visible: arena.activeTheme !== null
-        anchors.right: parent.right
-        anchors.rightMargin: 34
-        y: Math.round(tableSurface.arenaTop + Math.max(24, (tableSurface.halfH - height) * 0.52))
+        x: tableSurface.arenaRight - tableSurface.cornerPadX - width
+        y: tableSurface.arenaTop + tableSurface.cornerPadY
         width: arena.tableCardWidth
         height: arena.tableCardHeight
         opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
@@ -730,13 +755,11 @@ Item {
         mirrored: true
       }
 
-      // ---- 3A. BOTTOM-LEFT CORNER: FAT FACE-DOWN LIBRARY DECK STACK (SAME REAL CARD SIZE, CLICKABLE) ----
+      // ---- 3A. BOTTOM-LEFT CORNER: FAT FACE-DOWN LIBRARY DECK STACK (EXACT MIRROR OF OPPONENT DECK) ----
       LibraryDeckStack {
         id: libraryDeckStack
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        anchors.leftMargin: 34
-        anchors.bottomMargin: 28
+        x: tableSurface.arenaLeft + tableSurface.cornerPadX
+        y: tableSurface.arenaBottom - tableSurface.cornerPadY - height
         width: arena.tableCardWidth
         height: arena.tableCardHeight
         z: 28
@@ -802,14 +825,12 @@ Item {
         }
       }
 
-      // ---- 5. BOTTOM-RIGHT CORNER: REAL-SIZE LANDSCAPE WALLPAPER CARDS (STACKS WHEN > QUARTER, UNSTACKS ON HOVER) ----
+      // ---- 5. BOTTOM-RIGHT CORNER: EXACT CORNER-MIRRORED LANDSCAPE WALLPAPER CARDS ----
       WallpaperDeckWing {
         id: rightWing
         visible: arena.selectedTheme !== null && arena.themeWallpapers.length > 0
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.rightMargin: 34
-        anchors.bottomMargin: 28
+        x: tableSurface.arenaRight - tableSurface.cornerPadX - width
+        y: tableSurface.arenaBottom - tableSurface.cornerPadY - height
         z: isUnstackedNow ? 60 : 25
 
         themeData: arena.selectedTheme
@@ -830,10 +851,10 @@ Item {
         decodeWidth: 440
         decodeHeight: 320
 
-        quarterWidth: Math.min(arena.tableCardHeight * 2 + 28, Math.round(tableSurface.width * 0.355))
-        quarterHeight: Math.max(arena.tableCardWidth, tableSurface.halfH - 42)
-        maxExpandWidth: Math.max(quarterWidth, Math.round(tableSurface.width * 0.5 - arena.playedCardWidth * 0.5 - 48))
-        maxExpandHeight: Math.max(quarterHeight, tableSurface.arenaH - 42)
+        quarterWidth: tableSurface.wingQuarterW
+        quarterHeight: tableSurface.wingQuarterH
+        maxExpandWidth: Math.max(quarterWidth, Math.round(tableSurface.arenaW * 0.5 - arena.playedCardWidth * 0.5 - tableSurface.cornerPadX - 18))
+        maxExpandHeight: Math.max(quarterHeight, tableSurface.arenaH - 2 * tableSurface.cornerPadY)
         anchorBottom: true
 
         onWallpaperSelected: function(idx) { arena.wallpaperSelected(idx) }

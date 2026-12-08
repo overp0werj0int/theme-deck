@@ -60,6 +60,7 @@ Item {
 
         SoftShadow {
           anchors.fill: parent
+          cached: true
           offset: Qt.vector2d(0, 0)
           radius: ring.orbSize / 2
           blur: 11

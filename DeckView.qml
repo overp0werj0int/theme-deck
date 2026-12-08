@@ -304,7 +304,7 @@ Item {
       property: "dealProgress"
       from: 0.0
       to: 1.0
-      duration: Commons.Style.duration(720)
+      duration: Commons.Style.duration(400)
       easing.type: Easing.Linear
     }
     ScriptAction { script: root.dealing = false }
@@ -906,7 +906,7 @@ Item {
       Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
 
       strings: i18nStrings
-      active: root.active
+      active: root.active && root.activeModal === "none"
       selectedTheme: root.selectedTheme
       activeTheme: root.activeThemeData
       filteredThemes: root.filteredThemes
@@ -994,9 +994,9 @@ Item {
             root.filteredThemes.length,
             7
           )
-          readonly property real dealDelay: dealOrder * 0.40
+          readonly property real dealDelay: dealOrder * 0.36
           readonly property real rawDeal: root.dealProgress >= 0.999 ? 1.0
-            : Math.max(0, Math.min(1, (root.dealProgress - dealDelay) / 0.60))
+            : Math.max(0, Math.min(1, (root.dealProgress - dealDelay) / 0.64))
           readonly property real dealS: rawDeal >= 0.999 ? 1.0
             : rawDeal * rawDeal * rawDeal * (rawDeal * (rawDeal * 6 - 15) + 10)
           readonly property real dealArc: rawDeal >= 0.999 || rawDeal <= 0.001 ? 0.0
@@ -1023,10 +1023,10 @@ Item {
           isFavourite: !!(themeData && root.isFavouriteSlug(themeData.slug))
           wallpaperIndex: (themeData && typeof root.wallpaperIndices[themeData.slug] === "number")
             ? root.wallpaperIndices[themeData.slug] : 0
-          animateBob: root.active && root.animateCard && isPlayedCard && settledOnAltar && !battlefield.casting && !root.dealing
+          animateBob: root.active && root.activeModal === "none" && root.animateCard && isPlayedCard && settledOnAltar && !battlefield.casting && !root.dealing
           showBack: dealFaceDown
-          backdropSource: (root.active && isPlayedCard && settledOnAltar && !battlefield.casting && !root.dealing) ? battlefield : null
-          backdropRect: Qt.rect(slotCard.x - battlefield.x, slotCard.y + slotCard.bobOffset - battlefield.y, slotCard.width, slotCard.height)
+          backdropSource: (root.active && root.activeModal === "none" && isPlayedCard && settledOnAltar && !battlefield.casting && !root.dealing) ? battlefield : null
+          backdropRect: Qt.rect(slotCard.x - battlefield.x, slotCard.y - battlefield.y, slotCard.width, slotCard.height)
 
           width: battlefield.playedCardWidth
           height: battlefield.playedCardHeight
@@ -1164,10 +1164,11 @@ Item {
       }
     }
 
-    // ---- 5B. LAZY-LOADED FLAT DECK BOX SELECTOR OVERLAY (0 startup & idle cost) ----
+    // ---- 5B. LAZY-LOADED FLAT DECK BOX SELECTOR OVERLAY (async load, 0 startup & idle cost) ----
     Loader {
       id: deckBoxLoader
       anchors.fill: parent
+      asynchronous: true
       active: root.activeModal === "deckBoxes"
       z: 280
       onLoaded: root.syncDeckBoxOverlay(item)

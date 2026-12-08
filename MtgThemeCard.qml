@@ -103,9 +103,10 @@ Item {
     }
   }
 
-  // Soft blurred drop shadow
+  // Soft blurred drop shadow (cached when static off-center to cut per-frame fragment cost)
   SoftShadow {
     visible: card.showShadow
+    cached: !card.isCentered
     x: 0
     y: card.bobOffset
     width: card.width
@@ -148,6 +149,7 @@ Item {
     showSheen: card.isCentered
     backdropSource: card.backdropSource
     backdropRect: card.backdropRect
+    backdropVersion: (card.themeData ? card.themeData.slug : "") + ":" + card.wallpaperIndex
 
       // ---- 1. TITLE BAR (Clean colored rounded rectangle, uniform 6px grid) ----
       Rectangle {
