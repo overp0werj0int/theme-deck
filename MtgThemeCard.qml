@@ -22,19 +22,7 @@ Item {
   signal cardClicked()
   signal favouriteToggled()
 
-  readonly property var colors: (themeData && themeData.colors) ? themeData.colors : ({
-    background: "#161822",
-    surface: "#222638",
-    foreground: "#d4d8ec",
-    muted: "#5c6482",
-    accent: "#7aa2f7",
-    red: "#f7768e",
-    yellow: "#e0af68",
-    green: "#9ece6a",
-    cyan: "#449dab",
-    blue: "#7aa2f7",
-    magenta: "#ad8ee6"
-  })
+  readonly property var colors: (themeData && themeData.colors) ? themeData.colors : DeckModel.DEFAULT_COLORS
   readonly property var mana: (themeData && themeData.mana) ? themeData.mana : ({
     identity: "U",
     pips: ["U", "R", "G"],
@@ -63,16 +51,6 @@ Item {
   readonly property color rarityRim: isActiveTheme ? "#ffd88a"
     : (isFavourite ? "#fff1b8"
       : ((themeData && themeData.source === "user") ? "#eef5fc" : "#9ba3b0"))
-
-  function manaGlyph(sym) {
-    if (sym === "W") return "✶"
-    if (sym === "U") return "◆"
-    if (sym === "B") return "☽"
-    if (sym === "R") return "▲"
-    if (sym === "G") return "♣"
-    if (sym === "M") return "★"
-    return "◇"
-  }
 
   function padCollector(n) {
     var s = String(Math.max(1, n))
@@ -139,16 +117,19 @@ Item {
     color: Qt.rgba(0, 0, 0, card.isCentered ? 0.58 : 0.40)
   }
 
-  // Face-down card back shown during the first half of the deal flip animation
-  DeckCardBack {
-    visible: card.showBack
+  // Face-down card back instantiated only during the brief deal-flip half-arc
+  Loader {
+    active: card.showBack
     x: 0
     y: card.bobOffset
     width: card.width
     height: card.height
-    accentColor: card.colors.accent
-    bgColor: card.colors.background
-    surfaceColor: card.colors.surface
+    sourceComponent: DeckCardBack {
+      anchors.fill: parent
+      accentColor: card.colors.accent
+      bgColor: card.colors.background
+      surfaceColor: card.colors.surface
+    }
   }
 
   // Main MTG card stock (shared MtgCardFrame: 90% opacity blurred border + theme-colored body)
@@ -277,8 +258,8 @@ Item {
         colors: card.colors
         frame: card.frame
         cornerRadius: 7
-        decodeWidth: card.isCentered ? 480 : 300
-        decodeHeight: card.isCentered ? 320 : 200
+        decodeWidth: 360
+        decodeHeight: 240
         frameYOffset: artFrame.y
         frameHeight: cardBody.innerFrame.height
 

@@ -20,19 +20,7 @@ Item {
   property int decodeWidth: 320
   property int decodeHeight: 200
 
-  readonly property var colors: (themeData && themeData.colors) ? themeData.colors : ({
-    background: "#161822",
-    surface: "#222638",
-    foreground: "#d4d8ec",
-    muted: "#5c6482",
-    accent: "#7aa2f7",
-    red: "#f7768e",
-    yellow: "#e0af68",
-    green: "#9ece6a",
-    cyan: "#449dab",
-    blue: "#7aa2f7",
-    magenta: "#ad8ee6"
-  })
+  readonly property var colors: (themeData && themeData.colors) ? themeData.colors : DeckModel.DEFAULT_COLORS
   readonly property var frame: DeckModel.themeCardFrame(colors, themeData ? themeData.mode : "dark")
   readonly property string artUrl: DeckModel.fileUrl(wallpaperPath)
 

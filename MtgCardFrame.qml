@@ -28,39 +28,47 @@ Item {
     && shell.backdropRect.height > 0
   readonly property color outerColor: Qt.color((frame && frame.outer) ? frame.outer : "#13151d")
 
-  Rectangle {
-    id: outerBlurMask
+  // Only instantiate GPU backdrop blur pipeline for the active centered card that passes backdropSource
+  Loader {
     anchors.fill: parent
-    radius: shell.outerRadius
-    antialiasing: true
-    color: "#ffffff"
-    layer.enabled: shell.useGpuBackdrop
-    layer.smooth: true
-    visible: false
-  }
+    active: shell.useGpuBackdrop
+    sourceComponent: Item {
+      anchors.fill: parent
 
-  ShaderEffectSource {
-    id: borderBackdropCapture
-    anchors.fill: parent
-    visible: false
-    live: shell.useGpuBackdrop
-    hideSource: false
-    sourceItem: shell.useGpuBackdrop ? shell.backdropSource : null
-    sourceRect: shell.backdropRect
-  }
+      Rectangle {
+        id: outerBlurMask
+        anchors.fill: parent
+        radius: shell.outerRadius
+        antialiasing: true
+        color: "#ffffff"
+        layer.enabled: true
+        layer.smooth: true
+        visible: false
+      }
 
-  MultiEffect {
-    anchors.fill: parent
-    visible: shell.useGpuBackdrop
-    source: borderBackdropCapture
-    autoPaddingEnabled: false
-    blurEnabled: true
-    blur: 0.85
-    blurMax: 28
-    maskEnabled: true
-    maskSource: outerBlurMask
-    maskThresholdMin: 0.5
-    maskSpreadAtMin: 1.0
+      ShaderEffectSource {
+        id: borderBackdropCapture
+        anchors.fill: parent
+        visible: false
+        live: true
+        hideSource: false
+        sourceItem: shell.backdropSource
+        sourceRect: shell.backdropRect
+      }
+
+      MultiEffect {
+        anchors.fill: parent
+        source: borderBackdropCapture
+        autoPaddingEnabled: false
+        blurEnabled: true
+        blur: 0.85
+        blurMax: 28
+        maskEnabled: true
+        maskSource: outerBlurMask
+        maskThresholdMin: 0.5
+        maskSpreadAtMin: 1.0
+      }
+    }
   }
 
   // Smooth 90% opacity outer card border tinted with theme outer color

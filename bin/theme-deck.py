@@ -9,14 +9,10 @@ Subcommands:
 
 import colorsys
 import json
-import math
 import os
 import pwd
 import re
-import secrets
-import shutil
 import stat
-import subprocess
 import sys
 
 MAX_CONFIG_BYTES = 65536
@@ -190,6 +186,7 @@ def read_bounded_fd(dirfd, name, max_bytes=MAX_CONFIG_BYTES, strict_private=Fals
 
 
 def write_atomic_fd(dirfd, name, data, mode=0o600, max_bytes=MAX_STATE_BYTES):
+    import secrets
     if len(data) > max_bytes:
         raise ValueError("payload exceeds size limit")
     tmp = f".{name}.{secrets.token_hex(8)}.tmp"
@@ -734,6 +731,8 @@ def cmd_save_state():
 
 
 def cmd_apply(slug, wallpaper_path=""):
+    import shutil
+    import subprocess
     if not ok_component(slug):
         sys.stderr.write("invalid theme slug\n")
         return 2

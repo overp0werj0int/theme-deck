@@ -13,14 +13,11 @@ const {
   fileUrl,
   plain,
   filterAndSortThemes,
-  findSpectrumJumpIndex,
-  cardTransform,
   cardFlightTransform,
   cardDealOrder,
   wallpaperWingLayout,
   themeMatchesColor,
   pickRandomIndex,
-  manaFrameFor,
   themeCardFrame,
 } = ctx;
 
@@ -107,32 +104,26 @@ assert.deepEqual(
   ["everforest", "ivory-day"]
 );
 
-// 3. Color search & spectrum ribbon jump
+// 3. Color search
 assert.equal(themeMatchesColor(sample[1], "#4f82e0", 32), true);
-assert.equal(findSpectrumJumpIndex(sample, 0.03), 2); // neutral edge -> Ivory Day
-assert.equal(findSpectrumJumpIndex(sample, 0.65), 1); // blue region -> Tokyo Night
 
-// 4. Coverflow geometry symmetry & bounds
-const center = cardTransform(0, 1920, 290);
-const left1 = cardTransform(-1, 1920, 290);
-const right1 = cardTransform(1, 1920, 290);
-const far = cardTransform(8, 1920, 290);
-assert.equal(center.x, 0);
-assert.equal(center.visible, true);
+// 4. Coverflow geometry symmetry, bounds & continuous hand <-> altar flight arc
+const altar = cardFlightTransform(0, 1440, 220, 340, 740);
+const midFlight = cardFlightTransform(0.5, 1440, 220, 340, 740);
+const left1 = cardFlightTransform(-1, 1440, 220, 340, 740);
+const right1 = cardFlightTransform(1, 1440, 220, 340, 740);
+const far = cardFlightTransform(8, 1440, 220, 340, 740);
+assert.equal(altar.x, 0);
+assert.equal(altar.visible, true);
 assert.equal(left1.x, -right1.x);
 assert.equal(left1.rotY, -right1.rotY);
 assert.equal(left1.rotZ, -right1.rotZ);
 assert.equal(far.visible, false);
-
-// Continuous hand <-> playing table flight arc verification
-const altar = cardFlightTransform(0, 1440, 220, 340, 740);
-const midFlight = cardFlightTransform(0.5, 1440, 220, 340, 740);
-const inHand = cardFlightTransform(1.0, 1440, 220, 340, 740);
 assert.equal(altar.rotX, 0);
-assert.equal(inHand.rotX, 0);
+assert.equal(right1.rotX, 0);
 assert.equal(midFlight.rotX, 0);
-assert.ok(midFlight.scale < altar.scale && midFlight.scale > inHand.scale, "scale smoothly interpolates");
-assert.ok(midFlight.centerY < (altar.centerY + inHand.centerY) / 2, "mid-flight arcs upward to clear table lip");
+assert.ok(midFlight.scale < altar.scale && midFlight.scale > right1.scale, "scale smoothly interpolates");
+assert.ok(midFlight.centerY < (altar.centerY + right1.centerY) / 2, "mid-flight arcs upward to clear table lip");
 
 // Consistent deal order across middle, left-edge, right-edge, and small decks:
 // hand cards always deal strictly left-to-right and the elevated selected card lands last.
@@ -209,12 +200,11 @@ for (let i = 0; i < 20; i++) {
   assert.notEqual(pickRandomIndex(5, 2), 2);
 }
 
-// 6. All 7 MTG mana frames + per-theme card frames exist
-for (const m of ["W", "U", "B", "R", "G", "M", "C"]) {
-  assert.ok(manaFrameFor(m).frameTop);
-}
+// 6. Per-theme card frames & memoization
 const darkFrame = themeCardFrame(sample[1].colors, "dark");
+const darkFrameCached = themeCardFrame(sample[1].colors, "dark");
 const lightFrame = themeCardFrame(sample[2].colors, "light");
+assert.equal(darkFrame, darkFrameCached, "themeCardFrame memoizes identical theme palettes");
 assert.equal(darkFrame.titleInk, "#d4d8ec");
 assert.equal(lightFrame.oracleBg, "#f5f4f0");
 assert.ok(darkFrame.collectorInk.startsWith("#") && lightFrame.collectorInk.startsWith("#"));

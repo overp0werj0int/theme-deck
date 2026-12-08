@@ -31,12 +31,21 @@ Item {
   property string sourceTab: "all"
   property bool animateCard: true
 
-  // Transient UI state ("none" | "colorSearch" | "deckBoxes" | "peek")
+  // Transient UI state ("none" | "deckBoxes" | "peek")
   property string activeModal: "none"
   property string searchText: ""
   property string colorFilterHex: ""
   property int colorTolerance: 32
   property var wallpaperIndices: ({})
+  property bool pendingBoxFocusSearch: false
+  property bool pendingBoxColorPopover: false
+  property string lastCastSlug: ""
+
+  readonly property var favouritesMap: {
+    var m = Object.create(null)
+    for (var i = 0; i < favourites.length; i++) m[favourites[i]] = true
+    return m
+  }
 
   readonly property string resolvedPluginDir: {
     if (pluginDir) return pluginDir
@@ -81,31 +90,17 @@ Item {
     ? selectedTheme.colors.foreground : Commons.Color.foreground
   property color focusedAccent: (selectedTheme && selectedTheme.colors && selectedTheme.colors.accent)
     ? selectedTheme.colors.accent : Commons.Color.accent
-  property color focusedRed: (selectedTheme && selectedTheme.colors && selectedTheme.colors.red)
-    ? selectedTheme.colors.red : Commons.Color.urgent
-  property color focusedYellow: (selectedTheme && selectedTheme.colors && selectedTheme.colors.yellow)
-    ? selectedTheme.colors.yellow : Commons.Color.warning
-  property color focusedGreen: (selectedTheme && selectedTheme.colors && selectedTheme.colors.green)
-    ? selectedTheme.colors.green : "#69d494"
 
   Behavior on focusedBg      { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
   Behavior on focusedSurface { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
   Behavior on focusedFg      { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
   Behavior on focusedAccent  { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
-  Behavior on focusedRed     { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
-  Behavior on focusedYellow  { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
-  Behavior on focusedGreen   { ColorAnimation { duration: Commons.Style.duration(150); easing.type: Easing.OutCubic } }
 
   readonly property color chromeBg: Qt.rgba(focusedBg.r, focusedBg.g, focusedBg.b, focusedIsLight ? 0.92 : 0.88)
-  readonly property color chromeModalBg: Qt.rgba(focusedBg.r, focusedBg.g, focusedBg.b, 0.96)
   readonly property color chromeHintBg: Qt.rgba(focusedBg.r, focusedBg.g, focusedBg.b, focusedIsLight ? 0.88 : 0.82)
-  readonly property color chromeSurface: Qt.rgba(focusedSurface.r, focusedSurface.g, focusedSurface.b, focusedIsLight ? 0.92 : 0.82)
   readonly property color chromeOutline: Qt.rgba(focusedAccent.r, focusedAccent.g, focusedAccent.b, focusedIsLight ? 0.58 : 0.52)
-  readonly property color chromeSubtleBorder: Qt.rgba(focusedFg.r, focusedFg.g, focusedFg.b, focusedIsLight ? 0.22 : 0.18)
   readonly property color chromeFg: focusedFg
   readonly property color chromeMuted: Qt.rgba(focusedFg.r, focusedFg.g, focusedFg.b, 0.72)
-  readonly property color chromePlaceholder: Qt.rgba(focusedFg.r, focusedFg.g, focusedFg.b, 0.48)
-  readonly property color chromeAccentFill: Qt.rgba(focusedAccent.r, focusedAccent.g, focusedAccent.b, focusedIsLight ? 0.20 : 0.26)
   readonly property color chromeAccentInk: DeckModel.hexToHsl(focusedAccent.toString()).l > 0.55 ? "#12141a" : "#ffffff"
 
   readonly property bool isPeek: activeModal === "peek"
@@ -129,59 +124,22 @@ Item {
   function startBgSlide(toShowA, dir) {
     bgSlideAnim.stop()
     var d = dir >= 0 ? 1 : -1
+    bgShowingA = toShowA
     if (Commons.Style.duration(100) === 0) {
-      bgShowingA = toShowA
       bgOffsetA = 0
       bgOffsetB = 0
       bgOpacityA = toShowA ? 1 : 0
       bgOpacityB = toShowA ? 0 : 1
       return
     }
-
-    bgShowingA = toShowA
-    if (toShowA) {
-      // Incoming A enters from +d * dist -> 0; outgoing B exits 0 -> -d * dist
-      bgOffsetA = d * bgSlideDist
-      bgOpacityA = 0
-      slideInAnim.target = root
-      slideInAnim.property = "bgOffsetA"
-      slideInAnim.from = d * bgSlideDist
-      slideInAnim.to = 0
-      fadeInAnim.target = root
-      fadeInAnim.property = "bgOpacityA"
-      fadeInAnim.from = 0
-      fadeInAnim.to = 1
-
-      slideOutAnim.target = root
-      slideOutAnim.property = "bgOffsetB"
-      slideOutAnim.from = bgOffsetB
-      slideOutAnim.to = -d * bgSlideDist
-      fadeOutAnim.target = root
-      fadeOutAnim.property = "bgOpacityB"
-      fadeOutAnim.from = bgOpacityB
-      fadeOutAnim.to = 0
-    } else {
-      // Incoming B enters from +d * dist -> 0; outgoing A exits 0 -> -d * dist
-      bgOffsetB = d * bgSlideDist
-      bgOpacityB = 0
-      slideInAnim.target = root
-      slideInAnim.property = "bgOffsetB"
-      slideInAnim.from = d * bgSlideDist
-      slideInAnim.to = 0
-      fadeInAnim.target = root
-      fadeInAnim.property = "bgOpacityB"
-      fadeInAnim.from = 0
-      fadeInAnim.to = 1
-
-      slideOutAnim.target = root
-      slideOutAnim.property = "bgOffsetA"
-      slideOutAnim.from = bgOffsetA
-      slideOutAnim.to = -d * bgSlideDist
-      fadeOutAnim.target = root
-      fadeOutAnim.property = "bgOpacityA"
-      fadeOutAnim.from = bgOpacityA
-      fadeOutAnim.to = 0
-    }
+    var inKey = toShowA ? "A" : "B"
+    var outKey = toShowA ? "B" : "A"
+    root["bgOffset" + inKey] = d * bgSlideDist
+    root["bgOpacity" + inKey] = 0
+    slideInAnim.target = root;  slideInAnim.property = "bgOffset" + inKey;   slideInAnim.from = d * bgSlideDist; slideInAnim.to = 0
+    fadeInAnim.target = root;   fadeInAnim.property = "bgOpacity" + inKey;   fadeInAnim.from = 0;                fadeInAnim.to = 1
+    slideOutAnim.target = root; slideOutAnim.property = "bgOffset" + outKey; slideOutAnim.from = root["bgOffset" + outKey]; slideOutAnim.to = -d * bgSlideDist
+    fadeOutAnim.target = root;  fadeOutAnim.property = "bgOpacity" + outKey; fadeOutAnim.from = root["bgOpacity" + outKey]; fadeOutAnim.to = 0
     bgSlideAnim.restart()
   }
 
@@ -324,12 +282,12 @@ Item {
   }
 
   Commons.Translations {
-    id: strings
+    id: i18nStrings
     directory: Qt.resolvedUrl("i18n")
   }
 
   function t(key, fallback) {
-    var val = strings.t(key)
+    var val = i18nStrings.t(key)
     return val === key && fallback ? fallback : val
   }
 
@@ -364,13 +322,21 @@ Item {
     dealAnim.restart()
   }
 
-  function openDeckBoxes(focusSearchField) {
+  function openDeckBoxes(focusSearchField, openColorPopover) {
     if (battlefield.casting) return
-    deckBoxOverlay.openWithState(sourceTab, searchText, colorFilterHex, colorTolerance, modeFilter, sortMode)
+    pendingBoxFocusSearch = !!focusSearchField
+    pendingBoxColorPopover = !!openColorPopover
     activeModal = "deckBoxes"
-    if (focusSearchField) {
-      Qt.callLater(function() { deckBoxOverlay.focusSearch() })
-    }
+    if (deckBoxLoader.item) syncDeckBoxOverlay(deckBoxLoader.item)
+  }
+
+  function syncDeckBoxOverlay(item) {
+    item.openWithState(sourceTab, searchText, colorFilterHex, colorTolerance, modeFilter, sortMode)
+    if (pendingBoxColorPopover) item.colorPopoverOpen = true
+    var wantSearch = pendingBoxFocusSearch
+    pendingBoxFocusSearch = false
+    pendingBoxColorPopover = false
+    if (wantSearch) Qt.callLater(function() { if (deckBoxLoader.item) deckBoxLoader.item.focusSearch() })
   }
 
   function prepareOpen(payloadJson) {
@@ -379,7 +345,10 @@ Item {
     dealAnim.stop()
     dealing = false
     dealProgress = 0.0
-    pendingInitialDeal = true
+    if (lastCastSlug) {
+      currentThemeSlug = lastCastSlug
+      lastCastSlug = ""
+    }
     var parsed = null
     if (payloadJson && typeof payloadJson === "string" && payloadJson.length <= 2048) {
       try { parsed = JSON.parse(payloadJson) } catch (e) { parsed = null }
@@ -388,6 +357,14 @@ Item {
       sourceTab = parsed.tab
     }
     activeModal = "none"
+    if (allThemes.length > 0) {
+      // Warm reopen: deal immediately on frame 0 while scanning in the background
+      pendingInitialDeal = false
+      rebuildDeck("", true)
+      triggerDeal()
+    } else {
+      pendingInitialDeal = true
+    }
     runScan()
     Qt.callLater(function() { keyCatcher.forceActiveFocus() })
   }
@@ -396,12 +373,20 @@ Item {
     dismissingAfterCast = false
     activeModal = "none"
     pendingInitialDeal = false
+    pendingBoxFocusSearch = false
+    pendingBoxColorPopover = false
     dealAnim.stop()
     dealing = false
     dealProgress = 1.0
-    deckBoxOverlay.blurSearch()
-    battlefield.blurSearch()
     battlefield.resetCastState()
+    if (lastCastSlug) {
+      currentThemeSlug = lastCastSlug
+      lastCastSlug = ""
+    }
+    // Release the inactive fullscreen wallpaper buffer while closed to halve idle VRAM
+    bgSlideAnim.stop()
+    if (bgShowingA) bgSourceB = ""
+    else bgSourceA = ""
   }
 
   // ---- Navigation & Deck Actions ----
@@ -483,12 +468,6 @@ Item {
     jumpTo(DeckModel.pickRandomIndex(n, selectedIndex))
   }
 
-  function jumpSpectrum(normPos) {
-    if (battlefield.casting) return
-    var idx = DeckModel.findSpectrumJumpIndex(filteredThemes, normPos)
-    if (idx >= 0) jumpTo(idx)
-  }
-
   function cycleSortMode() {
     sortMode = DeckModel.cycleInList(DeckModel.SORT_MODES, sortMode)
     rebuildDeck()
@@ -500,28 +479,8 @@ Item {
     persistState()
   }
 
-  function cycleSourceTab() {
-    sourceTab = DeckModel.cycleInList(DeckModel.SOURCE_TABS, sourceTab)
-    rebuildDeck()
-    persistState()
-  }
-
-  function setSourceTab(tab) {
-    if (DeckModel.SOURCE_TABS.indexOf(tab) === -1) return
-    sourceTab = tab
-    rebuildDeck()
-    persistState()
-  }
-
-  function setModeFilter(mode) {
-    if (DeckModel.MODE_FILTERS.indexOf(mode) === -1) return
-    modeFilter = mode
-    rebuildDeck()
-    persistState()
-  }
-
   function isFavouriteSlug(slug) {
-    return !!slug && favourites.indexOf(slug) !== -1
+    return !!slug && !!favouritesMap[slug]
   }
 
   function toggleFavourite(slug) {
@@ -577,6 +536,7 @@ Item {
     var wps = selectedTheme.wallpapers || []
     var customWp = (wpIdx > 0 && wpIdx < wps.length) ? wps[wpIdx] : ""
     // Keep opponent's active theme card intact while it dissolves in starlight during cast
+    lastCastSlug = slug
     applyBuf = ""
 
     if (!customWp && omarchyPath) {
@@ -769,7 +729,7 @@ Item {
       fillMode: root.previewFit === "contain" ? Image.PreserveAspectFit
         : (root.previewFit === "stretch" ? Image.Stretch : Image.PreserveAspectCrop)
       asynchronous: true
-      cache: true
+      cache: false
       smooth: true
       sourceSize.width: Math.min(1920, Math.max(1280, root.width))
       sourceSize.height: Math.min(1200, Math.max(720, root.height))
@@ -787,7 +747,7 @@ Item {
       fillMode: root.previewFit === "contain" ? Image.PreserveAspectFit
         : (root.previewFit === "stretch" ? Image.Stretch : Image.PreserveAspectCrop)
       asynchronous: true
-      cache: true
+      cache: false
       smooth: true
       sourceSize.width: Math.min(1920, Math.max(1280, root.width))
       sourceSize.height: Math.min(1200, Math.max(720, root.height))
@@ -853,12 +813,12 @@ Item {
     }
 
     Keys.onPressed: function(event) {
-      if (battlefield.searchHasFocus || deckBoxOverlay.searchHasFocus || battlefield.casting) return
+      if ((deckBoxLoader.item && deckBoxLoader.item.searchHasFocus) || battlefield.casting) return
 
       if (event.key === Qt.Key_Escape) {
         if (root.activeModal === "deckBoxes") {
-          if (deckBoxOverlay.colorPopoverOpen) {
-            deckBoxOverlay.colorPopoverOpen = false
+          if (deckBoxLoader.item && deckBoxLoader.item.colorPopoverOpen) {
+            deckBoxLoader.item.colorPopoverOpen = false
           } else {
             root.activeModal = "none"
             keyCatcher.forceActiveFocus()
@@ -921,19 +881,18 @@ Item {
       } else if (event.key === Qt.Key_R) {
         root.jumpRandom(); event.accepted = true
       } else if (event.key === Qt.Key_C) {
-        root.openDeckBoxes(false)
-        deckBoxOverlay.colorPopoverOpen = true
+        root.openDeckBoxes(false, true)
         event.accepted = true
       } else if (event.key === Qt.Key_Tab) {
-        root.openDeckBoxes(false)
+        root.openDeckBoxes(false, false)
         event.accepted = true
       } else if (event.key === Qt.Key_Slash) {
-        root.openDeckBoxes(true)
+        root.openDeckBoxes(true, false)
         event.accepted = true
       }
     }
 
-    // ---- 3. UNIFIED ANGLED 3D MTG ARENA PLAYING TABLE (Inlaid Topbar & Bottom Keybar) ----
+    // ---- 3. UNIFIED ANGLED 3D MTG ARENA PLAYING TABLE ----
     ArenaBattlefield {
       id: battlefield
       anchors.top: parent.top
@@ -946,88 +905,32 @@ Item {
       z: 10
       Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
 
-      strings: strings
+      strings: i18nStrings
+      active: root.active
       selectedTheme: root.selectedTheme
       activeTheme: root.activeThemeData
       filteredThemes: root.filteredThemes
-      selectedIndex: root.selectedIndex
-      currentThemeSlug: root.currentThemeSlug
-      isFavourite: !!(root.selectedTheme && root.isFavouriteSlug(root.selectedTheme.slug))
       activeThemeIsFavourite: !!(root.activeThemeData && root.isFavouriteSlug(root.activeThemeData.slug))
       wallpaperIndex: root.selectedWallpaperIndex
       animateCard: root.animateCard
-      altarPresence: Math.max(0, 1.0 - Math.abs(root.selectedIndex - root.visualIndex) * 2.2)
       dealProgress: root.dealProgress
       loading: root.loading
-      isPeek: root.isPeek
-      previewFit: root.previewFit
-
-      searchText: root.searchText
-      colorFilterHex: root.colorFilterHex
-      sourceTab: root.sourceTab
-      modeFilter: root.modeFilter
-      sortMode: root.sortMode
-      activeModal: root.activeModal
 
       focusedBg: root.focusedBg
       focusedSurface: root.focusedSurface
       focusedFg: root.focusedFg
       focusedAccent: root.focusedAccent
-      focusedRed: root.focusedRed
-      focusedYellow: root.focusedYellow
-      focusedGreen: root.focusedGreen
       focusedIsLight: root.focusedIsLight
       chromeBg: root.chromeBg
-      chromeSurface: root.chromeSurface
       chromeOutline: root.chromeOutline
-      chromeSubtleBorder: root.chromeSubtleBorder
       chromeFg: root.chromeFg
-      chromeMuted: root.chromeMuted
-      chromePlaceholder: root.chromePlaceholder
-      chromeAccentFill: root.chromeAccentFill
-      chromeAccentInk: root.chromeAccentInk
 
-      onSearchEdited: function(text) {
-        root.searchText = text
-        root.rebuildDeck()
-      }
-      onSearchCleared: {
-        root.searchText = ""
-        root.rebuildDeck()
-        keyCatcher.forceActiveFocus()
-      }
-      onSearchSubmitted: keyCatcher.forceActiveFocus()
-      onColorSearchToggled: root.activeModal = (root.activeModal === "colorSearch" ? "none" : "colorSearch")
-      onSourceTabSelected: function(tab) {
-        root.setSourceTab(tab)
-        keyCatcher.forceActiveFocus()
-      }
-      onModeFilterSelected: function(mode) {
-        root.setModeFilter(mode)
-        keyCatcher.forceActiveFocus()
-      }
-      onSortCycled: {
-        root.cycleSortMode()
-        keyCatcher.forceActiveFocus()
-      }
-      onRandomRequested: {
-        root.jumpRandom()
-        keyCatcher.forceActiveFocus()
-      }
-      onDismissRequested: root.dismissRequested()
-      onSpectrumJumpRequested: function(pos) {
-        root.jumpSpectrum(pos)
-        keyCatcher.forceActiveFocus()
-      }
-      onFavouriteToggled: root.toggleFavourite()
-      onApplyRequested: root.applySelectedTheme()
       onWallpaperSelected: function(idx) {
         root.selectCardWallpaper(idx)
         keyCatcher.forceActiveFocus()
       }
-      onPeekRequested: root.activeModal = "peek"
       onFocusDeckRequested: keyCatcher.forceActiveFocus()
-      onDeckStackClicked: root.openDeckBoxes(false)
+      onDeckStackClicked: root.openDeckBoxes(false, false)
       onCastAnimationFinished: {
         if (Commons.Style.duration(100) === 0) {
           root.dismissRequested()
@@ -1120,9 +1023,9 @@ Item {
           isFavourite: !!(themeData && root.isFavouriteSlug(themeData.slug))
           wallpaperIndex: (themeData && typeof root.wallpaperIndices[themeData.slug] === "number")
             ? root.wallpaperIndices[themeData.slug] : 0
-          animateBob: root.animateCard && isPlayedCard && settledOnAltar && !battlefield.casting && !root.dealing
+          animateBob: root.active && root.animateCard && isPlayedCard && settledOnAltar && !battlefield.casting && !root.dealing
           showBack: dealFaceDown
-          backdropSource: (isPlayedCard && settledOnAltar && !battlefield.casting && !root.dealing) ? battlefield : null
+          backdropSource: (root.active && isPlayedCard && settledOnAltar && !battlefield.casting && !root.dealing) ? battlefield : null
           backdropRect: Qt.rect(slotCard.x - battlefield.x, slotCard.y + slotCard.bobOffset - battlefield.y, slotCard.width, slotCard.height)
 
           width: battlefield.playedCardWidth
@@ -1261,94 +1164,47 @@ Item {
       }
     }
 
-    // ---- 5B. FLAT DECK BOX SELECTOR OVERLAY (Dimmed Screen + Top Filter Bar + 3 Deck Boxes) ----
-    DeckBoxOverlay {
-      id: deckBoxOverlay
+    // ---- 5B. LAZY-LOADED FLAT DECK BOX SELECTOR OVERLAY (0 startup & idle cost) ----
+    Loader {
+      id: deckBoxLoader
       anchors.fill: parent
-      visible: root.activeModal === "deckBoxes"
+      active: root.activeModal === "deckBoxes"
       z: 280
-      strings: strings
-      allThemes: root.allThemes
-      favourites: root.favourites
-      currentThemeSlug: root.currentThemeSlug
-      activeSourceTab: root.sourceTab
-      focusedBg: root.focusedBg
-      focusedSurface: root.focusedSurface
-      focusedAccent: root.focusedAccent
-      focusedRed: root.focusedRed
-      focusedYellow: root.focusedYellow
-      chromeBg: root.chromeModalBg
-      chromeSurface: root.chromeSurface
-      chromeOutline: root.chromeOutline
-      chromeSubtleBorder: root.chromeSubtleBorder
-      chromeFg: root.chromeFg
-      chromeMuted: root.chromeMuted
-      chromePlaceholder: root.chromePlaceholder
-      chromeAccentFill: root.chromeAccentFill
+      onLoaded: root.syncDeckBoxOverlay(item)
+      sourceComponent: DeckBoxOverlay {
+        anchors.fill: parent
+        strings: i18nStrings
+        allThemes: root.allThemes
+        favourites: root.favourites
+        currentThemeSlug: root.currentThemeSlug
+        activeSourceTab: root.sourceTab
+        focusedAccent: root.focusedAccent
 
-      onBoxSelected: function(tabId, search, colorHex, colorTol, mode, sort) {
-        var prevSlug = root.selectedTheme ? root.selectedTheme.slug : ""
-        root.sourceTab = tabId
-        root.searchText = search
-        root.colorFilterHex = colorHex
-        root.colorTolerance = colorTol
-        root.modeFilter = mode
-        root.sortMode = sort
-        root.activeModal = "none"
-        root.rebuildDeck(prevSlug, true)
-        root.persistState()
-        root.triggerDeal()
-        keyCatcher.forceActiveFocus()
-      }
+        onBoxSelected: function(tabId, search, colorHex, colorTol, mode, sort) {
+          var prevSlug = root.selectedTheme ? root.selectedTheme.slug : ""
+          root.sourceTab = tabId
+          root.searchText = search
+          root.colorFilterHex = colorHex
+          root.colorTolerance = colorTol
+          root.modeFilter = mode
+          root.sortMode = sort
+          root.activeModal = "none"
+          root.rebuildDeck(prevSlug, true)
+          root.persistState()
+          root.triggerDeal()
+          keyCatcher.forceActiveFocus()
+        }
 
-      onDismissed: {
-        root.activeModal = "none"
-        keyCatcher.forceActiveFocus()
-      }
+        onDismissed: {
+          root.activeModal = "none"
+          keyCatcher.forceActiveFocus()
+        }
 
-      onRandomRequested: {
-        root.activeModal = "none"
-        root.jumpRandom()
-        keyCatcher.forceActiveFocus()
-      }
-    }
-
-    // ---- 6. COLOR SEARCH POPOVER ----
-    ColorSearchPopover {
-      id: colorSearchPopover
-      visible: root.activeModal === "colorSearch"
-      anchors.top: battlefield.top
-      anchors.left: battlefield.left
-      anchors.topMargin: 86
-      anchors.leftMargin: 84
-      z: 300
-      strings: strings
-      activeHex: root.colorFilterHex
-      tolerance: root.colorTolerance
-      bgColor: root.chromeModalBg
-      surfaceColor: root.chromeSurface
-      outlineColor: root.chromeOutline
-      subtleBorderColor: root.chromeSubtleBorder
-      fgColor: root.chromeFg
-      mutedColor: root.chromeMuted
-      accentColor: root.focusedAccent
-      accentFillColor: root.chromeAccentFill
-      urgentColor: root.focusedRed
-      onColorSelected: function(hex) {
-        root.colorFilterHex = hex
-        root.rebuildDeck()
-      }
-      onToleranceSelected: function(deg) {
-        root.colorTolerance = deg
-        if (root.colorFilterHex) root.rebuildDeck()
-      }
-      onCleared: {
-        root.colorFilterHex = ""
-        root.rebuildDeck()
-      }
-      onCloseRequested: {
-        root.activeModal = "none"
-        keyCatcher.forceActiveFocus()
+        onRandomRequested: {
+          root.activeModal = "none"
+          root.jumpRandom()
+          keyCatcher.forceActiveFocus()
+        }
       }
     }
   }

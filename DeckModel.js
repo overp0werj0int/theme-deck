@@ -5,116 +5,20 @@ var PREVIEW_FITS = ["cover", "contain", "stretch"]
 var SOURCE_TABS = ["all", "builtin", "user", "favourites"]
 var MODE_FILTERS = ["all", "dark", "light"]
 
-// MTG frame palettes keyed by mana identity (W, U, B, R, G, M, C)
-var MANA_FRAMES = {
-  W: {
-    outer: "#141312",
-    frameTop: "#ebe3d0",
-    frameMid: "#d9ccb2",
-    frameBot: "#bfb093",
-    plateBg: "#f5efe2",
-    plateBorder: "#a89878",
-    oracleBg: "#f2eadb",
-    titleInk: "#1d1a16",
-    bodyInk: "#2b2620",
-    mutedInk: "#5e564a",
-    pipBg: "#f4edd9",
-    pipInk: "#2d2619",
-    glow: "#f0d799"
-  },
-  U: {
-    outer: "#111318",
-    frameTop: "#274d74",
-    frameMid: "#1c3756",
-    frameBot: "#12243b",
-    plateBg: "#1b2e47",
-    plateBorder: "#5b93c9",
-    oracleBg: "#132236",
-    titleInk: "#e8f2fc",
-    bodyInk: "#d3e3f5",
-    mutedInk: "#8db0d4",
-    pipBg: "#4997d6",
-    pipInk: "#091829",
-    glow: "#6cb8ff"
-  },
-  B: {
-    outer: "#0e0d10",
-    frameTop: "#332c3a",
-    frameMid: "#221e27",
-    frameBot: "#151218",
-    plateBg: "#1e1a24",
-    plateBorder: "#6a5c78",
-    oracleBg: "#17141c",
-    titleInk: "#ece6f2",
-    bodyInk: "#d5cde0",
-    mutedInk: "#958aa3",
-    pipBg: "#7d6b91",
-    pipInk: "#120d17",
-    glow: "#b08cd9"
-  },
-  R: {
-    outer: "#161110",
-    frameTop: "#7a2c24",
-    frameMid: "#571e19",
-    frameBot: "#381210",
-    plateBg: "#3d1815",
-    plateBorder: "#cf6855",
-    oracleBg: "#291210",
-    titleInk: "#fcebe6",
-    bodyInk: "#f2d6ce",
-    mutedInk: "#cf998c",
-    pipBg: "#e35d49",
-    pipInk: "#260906",
-    glow: "#ff8166"
-  },
-  G: {
-    outer: "#101411",
-    frameTop: "#245437",
-    frameMid: "#193c27",
-    frameBot: "#102619",
-    plateBg: "#183323",
-    plateBorder: "#57a372",
-    oracleBg: "#12261a",
-    titleInk: "#e7f7ec",
-    bodyInk: "#cde8d5",
-    mutedInk: "#8ab899",
-    pipBg: "#4fae6f",
-    pipInk: "#071f0f",
-    glow: "#72d996"
-  },
-  M: {
-    outer: "#14120e",
-    frameTop: "#8c7036",
-    frameMid: "#665023",
-    frameBot: "#403114",
-    plateBg: "#382c16",
-    plateBorder: "#d9b45b",
-    oracleBg: "#261e10",
-    titleInk: "#fcf3dc",
-    bodyInk: "#f0e1be",
-    mutedInk: "#c9b385",
-    pipBg: "#e3bd5b",
-    pipInk: "#241905",
-    glow: "#ffd978"
-  },
-  C: {
-    outer: "#121315",
-    frameTop: "#4d525c",
-    frameMid: "#363a42",
-    frameBot: "#22252b",
-    plateBg: "#2a2d33",
-    plateBorder: "#8d95a3",
-    oracleBg: "#1f2228",
-    titleInk: "#eef0f5",
-    bodyInk: "#d5dae3",
-    mutedInk: "#9aa2b0",
-    pipBg: "#9ca4b3",
-    pipInk: "#13151a",
-    glow: "#b8c4d9"
-  }
+var DEFAULT_COLORS = {
+  background: "#161822",
+  surface: "#222638",
+  foreground: "#d4d8ec",
+  muted: "#5c6482",
+  accent: "#7aa2f7",
+  red: "#f7768e",
+  yellow: "#e0af68",
+  green: "#9ece6a",
+  cyan: "#449dab",
+  blue: "#7aa2f7",
+  magenta: "#ad8ee6"
 }
 
-// Curated swatches for Color Search popover (MTG 5 + chromatic wheel + neutral)
 var COLOR_SEARCH_SWATCHES = [
   { name: "Crimson", hex: "#e04f5f" },
   { name: "Ember", hex: "#e87e4d" },
@@ -222,56 +126,46 @@ function mixHex(hexA, hexB, t) {
   return rgbToHex(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k)
 }
 
-// Build an authentic MTG card frame palette directly from the theme's own colors.
+var _frameCache = Object.create(null)
+var _frameCacheCount = 0
+
 function themeCardFrame(colors, mode) {
   var c = colors || {}
+  var key = (c.background || "") + "|" + (c.foreground || "") + "|" + (c.accent || "") + "|" + (c.surface || "") + "|" + (mode || "")
+  var cached = _frameCache[key]
+  if (cached) return cached
+
   var bg = normalizeHex(c.background, "#161822")
   var fg = normalizeHex(c.foreground, "#d4d8ec")
   var accent = normalizeHex(c.accent, "#7aa2f7")
   var isLight = mode === "light" || hexToHsl(bg).l > 0.50
   var surface = normalizeHex(c.surface, mixHex(bg, fg, isLight ? 0.08 : 0.12))
 
-  // Ensure surface is visibly distinct from bg when a theme sets them identically
   if (rgbDistance(bg, surface) < 0.04) {
     surface = mixHex(bg, fg, isLight ? 0.10 : 0.12)
   }
 
-  var outer = isLight ? mixHex(fg, bg, 0.16) : mixHex(bg, "#050608", 0.56)
-  var collectorInk = isLight ? mixHex(bg, "#ffffff", 0.35) : mixHex(fg, bg, 0.34)
-  var frameTop = isLight
-    ? mixHex(surface, accent, 0.30)
-    : mixHex(surface, accent, 0.38)
-  var frameMid = isLight
-    ? mixHex(surface, accent, 0.20)
-    : mixHex(surface, accent, 0.26)
-  var frameBot = isLight
-    ? mixHex(mixHex(surface, fg, 0.10), accent, 0.22)
-    : mixHex(bg, accent, 0.22)
-  var plateBg = isLight
-    ? mixHex(bg, "#ffffff", 0.56)
-    : mixHex(bg, accent, 0.10)
-  var plateBorder = mixHex(accent, fg, isLight ? 0.24 : 0.18)
-  var oracleBg = isLight ? bg : mixHex(bg, surface, 0.18)
-  var mutedInk = mixHex(fg, bg, 0.30)
-
-  return {
-    outer: outer,
-    collectorInk: collectorInk,
-    frameTop: frameTop,
-    frameMid: frameMid,
-    frameBot: frameBot,
-    plateBg: plateBg,
-    plateBorder: plateBorder,
-    oracleBg: oracleBg,
+  var result = {
+    outer: isLight ? mixHex(fg, bg, 0.16) : mixHex(bg, "#050608", 0.56),
+    collectorInk: isLight ? mixHex(bg, "#ffffff", 0.35) : mixHex(fg, bg, 0.34),
+    frameTop: mixHex(surface, accent, isLight ? 0.30 : 0.38),
+    frameMid: mixHex(surface, accent, isLight ? 0.20 : 0.26),
+    frameBot: isLight ? mixHex(mixHex(surface, fg, 0.10), accent, 0.22) : mixHex(bg, accent, 0.22),
+    plateBg: isLight ? mixHex(bg, "#ffffff", 0.56) : mixHex(bg, accent, 0.10),
+    plateBorder: mixHex(accent, fg, isLight ? 0.24 : 0.18),
+    oracleBg: isLight ? bg : mixHex(bg, surface, 0.18),
     titleInk: fg,
     bodyInk: fg,
-    mutedInk: mutedInk,
+    mutedInk: mixHex(fg, bg, 0.30),
     glow: accent
   }
-}
-
-function manaFrameFor(identity) {
-  return MANA_FRAMES[identity] || MANA_FRAMES.U
+  if (_frameCacheCount >= 256) {
+    _frameCache = Object.create(null)
+    _frameCacheCount = 0
+  }
+  _frameCache[key] = result
+  _frameCacheCount++
+  return result
 }
 
 function cycleInList(list, current) {
@@ -385,40 +279,6 @@ function filterAndSortThemes(themes, opts) {
   return out
 }
 
-// Find the best index in `deck` for a clicked position `t` in [0, 1] along the spectrum ribbon.
-// t < 0.08 targets neutral/monochrome themes; t >= 0.08 maps linearly to 0..360 deg hue.
-function findSpectrumJumpIndex(deck, t) {
-  if (!Array.isArray(deck) || deck.length === 0) return -1
-  var clamped = Math.max(0, Math.min(1, Number(t) || 0))
-  var wantNeutral = clamped < 0.08
-  var targetHue = wantNeutral ? -1 : ((clamped - 0.08) / 0.92) * 360
-
-  var bestIdx = 0
-  var bestScore = 1e9
-  for (var i = 0; i < deck.length; i++) {
-    var item = deck[i]
-    var h = typeof item.hue === "number" ? item.hue : -1
-    var score
-    if (wantNeutral) {
-      score = h === -1 ? 0 : (100 + (item.saturation || 0) * 100)
-    } else if (h === -1) {
-      score = 220
-    } else {
-      score = hueDistance(h, targetHue)
-    }
-    if (score < bestScore) {
-      bestScore = score
-      bestIdx = i
-    }
-  }
-  return bestIdx
-}
-
-function spectrumPositionForHue(hue) {
-  if (typeof hue !== "number" || hue < 0) return 0.04
-  return 0.08 + ((hue % 360) / 360) * 0.92
-}
-
 function pickRandomIndex(count, currentIndex) {
   if (count <= 0) return 0
   if (count === 1) return 0
@@ -498,39 +358,6 @@ function cardFlightTransform(offset, stageWidth, cardWidth, altarCenterY, handCe
     opacity: 1.0 + (handOpacity - 1.0) * s,
     z: Math.round(220 - u * 110)
   }
-}
-
-// Legacy wrapper retained for symmetry tests
-function cardTransform(offset, deckWidth, cardWidth) {
-  var r = cardFlightTransform(offset, deckWidth, cardWidth, 260, 620)
-  return {
-    visible: r.visible,
-    x: r.x,
-    y: r.centerY - 260,
-    scale: r.scale,
-    rotX: r.rotX,
-    rotY: r.rotY,
-    rotZ: r.rotZ,
-    opacity: r.opacity,
-    z: r.z
-  }
-}
-
-// Compute the bounded window of deck indices around `selectedIndex` to instantiate in the Repeater.
-function visibleDeckSlice(deck, selectedIndex, radius) {
-  if (!Array.isArray(deck) || deck.length === 0) return []
-  var r = radius > 0 ? radius : 6
-  var out = []
-  var start = Math.max(0, selectedIndex - r)
-  var end = Math.min(deck.length - 1, selectedIndex + r)
-  for (var i = start; i <= end; i++) {
-    out.push({
-      deckIndex: i,
-      offset: i - selectedIndex,
-      theme: deck[i]
-    })
-  }
-  return out
 }
 
 // Normalized deal order in [0, 1] for a visible card at `slotDeckIndex`.

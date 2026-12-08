@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import qs.Commons as Commons
 import "DeckModel.js" as DeckModel
 
@@ -11,7 +12,7 @@ Item {
   property string currentThemeSlug: ""
   property string activeSourceTab: "all"
 
-  // Draft filter state (editing updates the boxes live without changing the current hand!)
+  // Draft filter state (editing updates the boxes live without changing the current hand)
   property string draftSearchText: ""
   property string draftColorHex: ""
   property int draftColorTolerance: 32
@@ -19,21 +20,7 @@ Item {
   property string draftSortMode: "name_asc"
   property bool colorPopoverOpen: false
   property real randomBgSeed: Math.random()
-
-  // Live theme-synced chrome colors
-  property color focusedBg: "#161822"
-  property color focusedSurface: "#222638"
   property color focusedAccent: "#7aa2f7"
-  property color focusedRed: "#f7768e"
-  property color focusedYellow: "#e0af68"
-  property color chromeBg: Qt.rgba(0.08, 0.09, 0.12, 0.94)
-  property color chromeSurface: Qt.rgba(0.14, 0.16, 0.22, 0.88)
-  property color chromeOutline: Qt.rgba(0.48, 0.64, 0.97, 0.55)
-  property color chromeSubtleBorder: Qt.rgba(1, 1, 1, 0.18)
-  property color chromeFg: "#f2f5fc"
-  property color chromeMuted: "#b4bdd2"
-  property color chromePlaceholder: "#737d94"
-  property color chromeAccentFill: Qt.rgba(0.48, 0.64, 0.97, 0.26)
 
   // Fixed MTG Arena gilded-obsidian overlay palette (intentionally independent of active theme)
   readonly property color barBg: Qt.rgba(0.08, 0.08, 0.11, 0.90)
@@ -476,29 +463,31 @@ Item {
     }
   }
 
-  // Color Search Popover anchored directly below the Color button in the overlay top bar
-  ColorSearchPopover {
-    visible: overlay.colorPopoverOpen
+  // Lazy-loaded Color Search Popover anchored directly below the Color button
+  Loader {
+    active: overlay.colorPopoverOpen
     anchors.top: topBar.bottom
     anchors.topMargin: 10
     x: Math.max(24, Math.min(overlay.width - width - 24, topBar.x + barContentRow.x + colorFilterBtn.x))
     z: 90
-    strings: overlay.strings
-    activeHex: overlay.draftColorHex
-    tolerance: overlay.draftColorTolerance
-    bgColor: Qt.rgba(0.08, 0.08, 0.11, 0.96)
-    surfaceColor: overlay.barControlBg
-    outlineColor: overlay.barGoldBorder
-    subtleBorderColor: overlay.barHairline
-    fgColor: overlay.barFg
-    mutedColor: overlay.barMuted
-    accentColor: overlay.barGold
-    accentFillColor: overlay.barGoldFill
-    urgentColor: overlay.barUrgent
-    onColorSelected: function(hex) { overlay.draftColorHex = hex }
-    onToleranceSelected: function(deg) { overlay.draftColorTolerance = deg }
-    onCleared: overlay.draftColorHex = ""
-    onCloseRequested: overlay.colorPopoverOpen = false
+    sourceComponent: ColorSearchPopover {
+      strings: overlay.strings
+      activeHex: overlay.draftColorHex
+      tolerance: overlay.draftColorTolerance
+      bgColor: Qt.rgba(0.08, 0.08, 0.11, 0.96)
+      surfaceColor: overlay.barControlBg
+      outlineColor: overlay.barGoldBorder
+      subtleBorderColor: overlay.barHairline
+      fgColor: overlay.barFg
+      mutedColor: overlay.barMuted
+      accentColor: overlay.barGold
+      accentFillColor: overlay.barGoldFill
+      urgentColor: overlay.barUrgent
+      onColorSelected: function(hex) { overlay.draftColorHex = hex }
+      onToleranceSelected: function(deg) { overlay.draftColorTolerance = deg }
+      onCleared: overlay.draftColorHex = ""
+      onCloseRequested: overlay.colorPopoverOpen = false
+    }
   }
 
   // ---- 2. CENTERED FLAT MTG DECK BOXES GALLERY (All · User · Favourites) ----
@@ -632,72 +621,35 @@ Item {
                 height: 196
               }
 
-              // Right-most fanned card (3rd preview theme, full 214x299 layout scaled cleanly!)
-              MtgThemeCard {
-                visible: deckBoxItem.previewCards.length >= 3
-                width: 214
-                height: 299
-                scale: 0.68
-                transformOrigin: Item.Top
-                x: Math.round(parent.width * 0.50 - width / 2 + fannedCards.fanOffset + (deckBoxItem.hovered ? 8 : 0))
-                y: deckBoxItem.hovered ? 11 : 21
-                rotation: deckBoxItem.hovered ? 9 : 6
-                z: 2
-                themeData: deckBoxItem.previewCards.length >= 3 ? deckBoxItem.previewCards[2] : null
-                deckIndex: 2
-                deckCount: Math.max(1, deckBoxItem.cardCount)
-                isCentered: false
-                isActiveTheme: false
-                isFavourite: !!(themeData && overlay.favourites.indexOf(themeData.slug) !== -1)
-                animateBob: false
-                showShadow: true
-                Behavior on y { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
-                Behavior on rotation { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
-              }
-
-              // Left-most fanned card (2nd preview theme, full 214x299 layout scaled cleanly!)
-              MtgThemeCard {
-                visible: deckBoxItem.previewCards.length >= 2
-                width: 214
-                height: 299
-                scale: 0.68
-                transformOrigin: Item.Top
-                x: Math.round(parent.width * 0.50 - width / 2 - fannedCards.fanOffset - (deckBoxItem.hovered ? 8 : 0))
-                y: deckBoxItem.hovered ? 11 : 21
-                rotation: deckBoxItem.hovered ? -9 : -6
-                z: 3
-                themeData: deckBoxItem.previewCards.length >= 2 ? deckBoxItem.previewCards[1] : null
-                deckIndex: 1
-                deckCount: Math.max(1, deckBoxItem.cardCount)
-                isCentered: false
-                isActiveTheme: false
-                isFavourite: !!(themeData && overlay.favourites.indexOf(themeData.slug) !== -1)
-                animateBob: false
-                showShadow: true
-                Behavior on y { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
-                Behavior on rotation { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
-              }
-
-              // Front-and-center hero card sticking proudly out of the box (full 214x299 layout scaled cleanly!)
-              MtgThemeCard {
-                visible: deckBoxItem.previewCards.length >= 1
-                width: 214
-                height: 299
-                scale: 0.74
-                transformOrigin: Item.Top
-                x: Math.round(parent.width * 0.50 - width / 2)
-                y: deckBoxItem.hovered ? 0 : 12
-                rotation: 0
-                z: 5
-                themeData: deckBoxItem.previewCards.length >= 1 ? deckBoxItem.previewCards[0] : null
-                deckIndex: 0
-                deckCount: Math.max(1, deckBoxItem.cardCount)
-                isCentered: true
-                isActiveTheme: false
-                isFavourite: !!(themeData && overlay.favourites.indexOf(themeData.slug) !== -1)
-                animateBob: false
-                showShadow: true
-                Behavior on y { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
+              // Fanned preview cards sticking out of the box (back-right, back-left, front-center)
+              Repeater {
+                model: [
+                  { slot: 2, dir:  1, scale: 0.68, baseY: 21, hoverY: 11, rot:  6, hoverRot:  9, z: 2, centered: false },
+                  { slot: 1, dir: -1, scale: 0.68, baseY: 21, hoverY: 11, rot: -6, hoverRot: -9, z: 3, centered: false },
+                  { slot: 0, dir:  0, scale: 0.74, baseY: 12, hoverY:  0, rot:  0, hoverRot:  0, z: 5, centered: true }
+                ]
+                delegate: MtgThemeCard {
+                  required property var modelData
+                  visible: deckBoxItem.previewCards.length > modelData.slot
+                  width: 214
+                  height: 299
+                  scale: modelData.scale
+                  transformOrigin: Item.Top
+                  x: Math.round(parent.width * 0.50 - width / 2 + modelData.dir * (fannedCards.fanOffset + (deckBoxItem.hovered ? 8 : 0)))
+                  y: deckBoxItem.hovered ? modelData.hoverY : modelData.baseY
+                  rotation: deckBoxItem.hovered ? modelData.hoverRot : modelData.rot
+                  z: modelData.z
+                  themeData: deckBoxItem.previewCards.length > modelData.slot ? deckBoxItem.previewCards[modelData.slot] : null
+                  deckIndex: modelData.slot
+                  deckCount: Math.max(1, deckBoxItem.cardCount)
+                  isCentered: modelData.centered
+                  isActiveTheme: false
+                  isFavourite: !!(themeData && overlay.favourites.indexOf(themeData.slug) !== -1)
+                  animateBob: false
+                  showShadow: true
+                  Behavior on y { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
+                  Behavior on rotation { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
+                }
               }
             }
 
@@ -720,122 +672,217 @@ Item {
                 color: Qt.rgba(0, 0, 0, 0.72)
               }
 
-              // Probe natural image aspect ratio so sleeveRim draws a crisp cover-cropped wallpaper
-              Image {
-                id: heroArtProbe
-                visible: false
-                asynchronous: true
-                source: sleeveRim.artUrl
-                onStatusChanged: {
-                  if (status === Image.Ready) sleeveRim.requestPaint()
+              readonly property bool useGpuSleeve: frontSleeve.GraphicsInfo.api !== GraphicsInfo.Software
+              readonly property string sleeveArtUrl: DeckModel.fileUrl(deckBoxItem.heroArtPath)
+              readonly property bool sleeveLit: deckBoxItem.hovered || deckBoxItem.isCurrentBox
+
+              function traceSleevePath(ctx, w, h, r, i) {
+                var sr = Math.max(1, r - i)
+                var notchDepth = 28
+                ctx.beginPath()
+                ctx.arc(r, r, sr, Math.PI, 1.5 * Math.PI, false)
+                ctx.lineTo(w * 0.22, i)
+                ctx.quadraticCurveTo(w * 0.50, notchDepth + i, w * 0.78, i)
+                ctx.lineTo(w - r, i)
+                ctx.arc(w - r, r, sr, 1.5 * Math.PI, 2.0 * Math.PI, false)
+                ctx.lineTo(w - i, h - r)
+                ctx.arc(w - r, h - r, sr, 0, 0.5 * Math.PI, false)
+                ctx.lineTo(r, h - i)
+                ctx.arc(r, h - r, sr, 0.5 * Math.PI, Math.PI, false)
+                ctx.closePath()
+              }
+
+              // GPU path: bounded 360x180 Image + MultiEffect U-notch mask (avoids full-res 4K Canvas decode)
+              Loader {
+                anchors.fill: parent
+                active: frontSleeve.useGpuSleeve
+                sourceComponent: Item {
+                  anchors.fill: parent
+
+                  Item {
+                    id: gpuSleeveFill
+                    anchors.fill: parent
+                    layer.enabled: true
+                    layer.smooth: true
+                    visible: false
+
+                    Rectangle {
+                      anchors.fill: parent
+                      gradient: Gradient {
+                        GradientStop { position: 0.00; color: "#232533" }
+                        GradientStop { position: 0.55; color: "#171924" }
+                        GradientStop { position: 1.00; color: "#0c0d14" }
+                      }
+                    }
+
+                    Image {
+                      anchors.fill: parent
+                      source: frontSleeve.sleeveArtUrl
+                      fillMode: Image.PreserveAspectCrop
+                      clip: true
+                      asynchronous: true
+                      cache: false
+                      smooth: true
+                      opacity: 0.46
+                      sourceSize.width: 360
+                      sourceSize.height: 180
+                    }
+
+                    Rectangle {
+                      anchors.fill: parent
+                      gradient: Gradient {
+                        GradientStop { position: 0.00; color: Qt.rgba(0.055, 0.063, 0.094, 0.22) }
+                        GradientStop { position: 0.55; color: Qt.rgba(deckBoxItem.boxAccent.r, deckBoxItem.boxAccent.g, deckBoxItem.boxAccent.b, 0.26) }
+                        GradientStop { position: 1.00; color: Qt.rgba(0.031, 0.035, 0.055, 0.88) }
+                      }
+                    }
+
+                    Rectangle {
+                      anchors.top: parent.top
+                      anchors.left: parent.left
+                      anchors.right: parent.right
+                      height: 26
+                      gradient: Gradient {
+                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.14) }
+                        GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.0) }
+                      }
+                    }
+                  }
+
+                  Canvas {
+                    id: gpuSleeveMask
+                    anchors.fill: parent
+                    antialiasing: true
+                    renderStrategy: Canvas.Cooperative
+                    layer.enabled: true
+                    layer.smooth: true
+                    visible: false
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onPaint: {
+                      var ctx = getContext("2d")
+                      ctx.reset()
+                      ctx.clearRect(0, 0, width, height)
+                      frontSleeve.traceSleevePath(ctx, width, height, 8, 0)
+                      ctx.fillStyle = "#ffffff"
+                      ctx.fill()
+                    }
+                  }
+
+                  MultiEffect {
+                    anchors.fill: parent
+                    source: gpuSleeveFill
+                    maskEnabled: true
+                    maskSource: gpuSleeveMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1.0
+                  }
                 }
               }
 
-              // Sculpted curved MTG deck-box front sleeve with clipped U-notch + hero theme art
+              // Software-backend fill fallback (never instantiated on GPU)
+              Loader {
+                anchors.fill: parent
+                active: !frontSleeve.useGpuSleeve
+                sourceComponent: Item {
+                  anchors.fill: parent
+
+                  Image {
+                    id: heroArtProbe
+                    visible: false
+                    asynchronous: true
+                    cache: false
+                    source: frontSleeve.sleeveArtUrl
+                    onStatusChanged: if (status === Image.Ready) sleeveFillSoft.requestPaint()
+                  }
+
+                  Canvas {
+                    id: sleeveFillSoft
+                    anchors.fill: parent
+                    antialiasing: true
+                    renderStrategy: Canvas.Cooperative
+                    property color accentCol: deckBoxItem.boxAccent
+                    property string artUrl: frontSleeve.sleeveArtUrl
+                    onArtUrlChanged: { if (artUrl) loadImage(artUrl); requestPaint() }
+                    Component.onCompleted: if (artUrl) loadImage(artUrl)
+                    onImageLoaded: requestPaint()
+                    onAccentColChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onPaint: {
+                      var ctx = getContext("2d")
+                      ctx.reset()
+                      ctx.clearRect(0, 0, width, height)
+                      var w = width, h = height
+                      ctx.save()
+                      frontSleeve.traceSleevePath(ctx, w, h, 8, 0)
+                      ctx.clip()
+
+                      var bgGrad = ctx.createLinearGradient(0, 0, 0, h)
+                      bgGrad.addColorStop(0.0, "#232533")
+                      bgGrad.addColorStop(0.55, "#171924")
+                      bgGrad.addColorStop(1.0, "#0c0d14")
+                      ctx.fillStyle = bgGrad
+                      ctx.fillRect(0, 0, w, h)
+
+                      if (artUrl && isImageLoaded(artUrl)) {
+                        ctx.save()
+                        ctx.globalAlpha = 0.46
+                        var iw = heroArtProbe.implicitWidth
+                        var ih = heroArtProbe.implicitHeight
+                        if (iw > 0 && ih > 0) {
+                          var boxRatio = w / h
+                          var imgRatio = iw / ih
+                          var sx = 0, sy = 0, sw = iw, sh = ih
+                          if (imgRatio > boxRatio) {
+                            sw = ih * boxRatio
+                            sx = (iw - sw) * 0.5
+                          } else {
+                            sh = iw / boxRatio
+                            sy = (ih - sh) * 0.42
+                          }
+                          ctx.drawImage(artUrl, sx, sy, sw, sh, 0, 0, w, h)
+                        } else {
+                          ctx.drawImage(artUrl, 0, 0, w, h)
+                        }
+                        ctx.restore()
+                      }
+
+                      var tintGrad = ctx.createLinearGradient(0, 0, 0, h)
+                      tintGrad.addColorStop(0.0, "rgba(14,16,24,0.22)")
+                      tintGrad.addColorStop(0.55, Qt.rgba(accentCol.r, accentCol.g, accentCol.b, 0.26))
+                      tintGrad.addColorStop(1.0, "rgba(8,9,14,0.88)")
+                      ctx.fillStyle = tintGrad
+                      ctx.fillRect(0, 0, w, h)
+
+                      var lipGrad = ctx.createLinearGradient(0, 0, 0, 26)
+                      lipGrad.addColorStop(0.0, "rgba(255,255,255,0.14)")
+                      lipGrad.addColorStop(1.0, "rgba(255,255,255,0.0)")
+                      ctx.fillStyle = lipGrad
+                      ctx.fillRect(0, 0, w, 26)
+                      ctx.restore()
+                    }
+                  }
+                }
+              }
+
+              // Shared crisp outer rim stroke following the exact concentric rounded path
               Canvas {
-                id: sleeveRim
                 anchors.fill: parent
                 antialiasing: true
                 renderStrategy: Canvas.Cooperative
                 property color accentCol: deckBoxItem.boxAccent
-                property bool lit: deckBoxItem.hovered || deckBoxItem.isCurrentBox
-                property string artUrl: DeckModel.fileUrl(deckBoxItem.heroArtPath)
-                onArtUrlChanged: {
-                  if (artUrl) loadImage(artUrl)
-                  requestPaint()
-                }
-                Component.onCompleted: {
-                  if (artUrl) loadImage(artUrl)
-                }
-                onImageLoaded: requestPaint()
+                property bool lit: frontSleeve.sleeveLit
                 onAccentColChanged: requestPaint()
                 onLitChanged: requestPaint()
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
-
-                function traceSleevePath(ctx, w, h, r, i) {
-                  var sr = Math.max(1, r - i)
-                  var notchDepth = 28
-                  ctx.beginPath()
-                  ctx.arc(r, r, sr, Math.PI, 1.5 * Math.PI, false)
-                  ctx.lineTo(w * 0.22, i)
-                  ctx.quadraticCurveTo(w * 0.50, notchDepth + i, w * 0.78, i)
-                  ctx.lineTo(w - r, i)
-                  ctx.arc(w - r, r, sr, 1.5 * Math.PI, 2.0 * Math.PI, false)
-                  ctx.lineTo(w - i, h - r)
-                  ctx.arc(w - r, h - r, sr, 0, 0.5 * Math.PI, false)
-                  ctx.lineTo(r, h - i)
-                  ctx.arc(r, h - r, sr, 0.5 * Math.PI, Math.PI, false)
-                  ctx.closePath()
-                }
-
                 onPaint: {
                   var ctx = getContext("2d")
                   ctx.reset()
                   ctx.clearRect(0, 0, width, height)
-                  var w = width
-                  var h = height
-                  var r = 8
-
-                  ctx.save()
-                  // Authentic MTG deck-box silhouette with sculpted U-notch along the top lip
-                  traceSleevePath(ctx, w, h, r, 0)
-                  ctx.clip()
-
-                  // Dark sculpted deck-box base
-                  var bgGrad = ctx.createLinearGradient(0, 0, 0, h)
-                  bgGrad.addColorStop(0.0, "#232533")
-                  bgGrad.addColorStop(0.55, "#171924")
-                  bgGrad.addColorStop(1.0, "#0c0d14")
-                  ctx.fillStyle = bgGrad
-                  ctx.fillRect(0, 0, w, h)
-
-                  // Hero theme art wrapped cleanly inside the curved notched front face (aspect-ratio cover crop)
-                  if (artUrl && isImageLoaded(artUrl)) {
-                    ctx.save()
-                    ctx.globalAlpha = 0.46
-                    var iw = heroArtProbe.implicitWidth
-                    var ih = heroArtProbe.implicitHeight
-                    if (iw > 0 && ih > 0) {
-                      var boxRatio = w / h
-                      var imgRatio = iw / ih
-                      var sx = 0
-                      var sy = 0
-                      var sw = iw
-                      var sh = ih
-                      if (imgRatio > boxRatio) {
-                        sw = ih * boxRatio
-                        sx = (iw - sw) * 0.5
-                      } else {
-                        sh = iw / boxRatio
-                        sy = (ih - sh) * 0.42
-                      }
-                      ctx.drawImage(artUrl, sx, sy, sw, sh, 0, 0, w, h)
-                    } else {
-                      ctx.drawImage(artUrl, 0, 0, w, h)
-                    }
-                    ctx.restore()
-                  }
-
-                  // Box-accent tinted atmosphere & bottom vignette
-                  var tintGrad = ctx.createLinearGradient(0, 0, 0, h)
-                  tintGrad.addColorStop(0.0, "rgba(14,16,24,0.22)")
-                  tintGrad.addColorStop(0.55, Qt.rgba(accentCol.r, accentCol.g, accentCol.b, 0.26))
-                  tintGrad.addColorStop(1.0, "rgba(8,9,14,0.88)")
-                  ctx.fillStyle = tintGrad
-                  ctx.fillRect(0, 0, w, h)
-
-                  // Subtle specular lip sheen along top shoulders
-                  var lipGrad = ctx.createLinearGradient(0, 0, 0, 26)
-                  lipGrad.addColorStop(0.0, "rgba(255,255,255,0.14)")
-                  lipGrad.addColorStop(1.0, "rgba(255,255,255,0.0)")
-                  ctx.fillStyle = lipGrad
-                  ctx.fillRect(0, 0, w, 26)
-                  ctx.restore()
-
-                  // Crisp outer rim stroke following the exact concentric rounded path (zero corner ears)
                   var lw = lit ? 2.0 : 1.0
-                  traceSleevePath(ctx, w, h, r, lw * 0.5)
+                  frontSleeve.traceSleevePath(ctx, width, height, 8, lw * 0.5)
                   ctx.lineJoin = "round"
                   ctx.lineCap = "round"
                   ctx.strokeStyle = lit ? accentCol : "rgba(255,255,255,0.24)"

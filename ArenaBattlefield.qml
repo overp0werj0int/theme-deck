@@ -6,49 +6,26 @@ Item {
   id: arena
 
   property var strings: null
+  property bool active: true
   property var selectedTheme: null
   property var activeTheme: null
   property var filteredThemes: []
-  property int selectedIndex: 0
-  property string currentThemeSlug: ""
-  property bool isFavourite: false
   property bool activeThemeIsFavourite: false
   property int wallpaperIndex: 0
   property bool animateCard: true
   property bool loading: false
-  property bool isPeek: false
-  property string previewFit: "cover"
 
-  // Bound filter/control state (inlaid into the top horizon of the playing table)
-  property string searchText: ""
-  property string colorFilterHex: ""
-  property string sourceTab: "all"
-  property string modeFilter: "all"
-  property string sortMode: "name_asc"
-  property string activeModal: "none"
-
-  // Theme-synced animated colors from DeckView (100% GPU SceneGraph)
   property color focusedBg: "#161822"
   property color focusedSurface: "#222638"
   property color focusedFg: "#d4d8ec"
   property color focusedAccent: "#7aa2f7"
-  property color focusedRed: "#f7768e"
-  property color focusedYellow: "#e0af68"
-  property color focusedGreen: "#9ece6a"
   property bool focusedIsLight: false
   property color chromeBg: Qt.rgba(0.08, 0.09, 0.12, 0.90)
-  property color chromeSurface: Qt.rgba(0.14, 0.16, 0.22, 0.84)
   property color chromeOutline: Qt.rgba(0.48, 0.64, 0.97, 0.55)
-  property color chromeSubtleBorder: Qt.rgba(1, 1, 1, 0.18)
   property color chromeFg: "#f2f5fc"
-  property color chromeMuted: "#b4bdd2"
-  property color chromePlaceholder: "#737d94"
-  property color chromeAccentFill: Qt.rgba(0.48, 0.64, 0.97, 0.26)
-  property color chromeAccentInk: "#12141a"
 
   // Cast & deal animation state
   property bool casting: false
-  property real altarPresence: 1.0
   property real dealProgress: 1.0
   property real castWaveScale: 0.45
   property real castWaveOpacity: 0.0
@@ -58,28 +35,10 @@ Item {
   property real castTiltExtra: 0
   property real oppDissolveProgress: 0.0
 
-  // Signals to DeckView
-  signal searchEdited(string text)
-  signal searchCleared()
-  signal searchSubmitted()
-  signal colorSearchToggled()
-  signal sourceTabSelected(string tab)
-  signal modeFilterSelected(string mode)
-  signal sortCycled()
-  signal randomRequested()
-  signal dismissRequested()
-  signal spectrumJumpRequested(real pos)
-  signal favouriteToggled()
-  signal applyRequested()
   signal wallpaperSelected(int wpIndex)
-  signal peekRequested()
   signal focusDeckRequested()
   signal castAnimationFinished()
   signal deckStackClicked()
-
-  readonly property bool searchHasFocus: false
-  function focusSearch() {}
-  function blurSearch() {}
 
   function t(key, fallback) {
     if (!strings) return fallback
@@ -152,30 +111,18 @@ Item {
   readonly property real deckStackScreenY: projectTableY(deckStackLocalY)
   readonly property real deckStackScreenScale: tableCardScale * projectTableScale(deckStackLocalY)
 
+  function manaColorsFor(theme) {
+    if (!theme || !theme.colors) return []
+    var c = theme.colors
+    return [c.accent, c.red, c.yellow, c.green, c.cyan, c.magenta]
+  }
+
   readonly property var themeWallpapers: (selectedTheme && selectedTheme.wallpapers && selectedTheme.wallpapers.length > 0)
     ? selectedTheme.wallpapers.slice(0, 9) : []
-  readonly property var manaPoolColors: (selectedTheme && selectedTheme.colors)
-    ? [
-        selectedTheme.colors.accent,
-        selectedTheme.colors.red,
-        selectedTheme.colors.yellow,
-        selectedTheme.colors.green,
-        selectedTheme.colors.cyan,
-        selectedTheme.colors.magenta
-      ] : []
-
-  // Opponent's active theme visuals (top half of table, mirrored V/H)
+  readonly property var manaPoolColors: manaColorsFor(selectedTheme)
   readonly property var opponentWallpapers: (activeTheme && activeTheme.wallpapers && activeTheme.wallpapers.length > 0)
     ? activeTheme.wallpapers.slice(0, 9) : []
-  readonly property var opponentManaColors: (activeTheme && activeTheme.colors)
-    ? [
-        activeTheme.colors.accent,
-        activeTheme.colors.red,
-        activeTheme.colors.yellow,
-        activeTheme.colors.green,
-        activeTheme.colors.cyan,
-        activeTheme.colors.magenta
-      ] : []
+  readonly property var opponentManaColors: manaColorsFor(activeTheme)
   readonly property color opponentAccent: (activeTheme && activeTheme.colors && activeTheme.colors.accent)
     ? Qt.color(activeTheme.colors.accent) : arena.focusedAccent
 
@@ -594,7 +541,7 @@ Item {
 
         property real oppFloatY: 0
         SequentialAnimation on oppFloatY {
-          running: arena.animateCard && arena.visible && arena.activeTheme !== null && !arena.casting && Commons.Style.duration(100) > 0
+          running: arena.active && arena.animateCard && arena.visible && arena.activeTheme !== null && !arena.casting && Commons.Style.duration(100) > 0
           loops: Animation.Infinite
           NumberAnimation { from: 0; to: -4; duration: 2400; easing.type: Easing.InOutSine }
           NumberAnimation { from: -4; to: 0; duration: 2400; easing.type: Easing.InOutSine }
@@ -644,14 +591,14 @@ Item {
           showShadow: false
         }
 
-        // 48 GPU Starlight Motes drifting upward & sparkling cleanly as the opponent card dissolves
+        // 48 GPU Starlight Motes instantiated only during the 440ms cast dissolve
         Item {
           anchors.fill: parent
           visible: arena.oppDissolveProgress > 0.005
           z: 8
 
           Repeater {
-            model: 48
+            model: arena.oppDissolveProgress > 0.005 ? 48 : 0
             delegate: Item {
               required property int index
               // Deterministic golden-ratio scatter across the card face
@@ -723,7 +670,7 @@ Item {
         wallpapers: arena.opponentWallpapers
         selectedIndex: 0
         interactive: false
-        animateFloat: arena.animateCard
+        animateFloat: arena.active && arena.animateCard
         isLightTheme: arena.focusedIsLight
 
         cardWidth: arena.tableCardHeight
@@ -769,107 +716,18 @@ Item {
       }
 
       // ---- 2D. OPPONENT'S HALF (TOP-RIGHT INBOARD): COMPACT FLOATING MANA ORBS ----
-      Item {
+      ManaOrbRing {
         id: opponentOrbsWing
         visible: arena.activeTheme !== null && arena.opponentManaColors.length > 0
         anchors.right: opponentDeckStack.left
         anchors.rightMargin: 24
         y: Math.round(opponentDeckStack.y + (opponentDeckStack.height - height) * 0.5)
-        width: 112
-        height: 112
         opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
         z: 22
-
-        property real floatY: 0
-        SequentialAnimation on floatY {
-          running: arena.animateCard && arena.visible && arena.activeTheme !== null && Commons.Style.duration(100) > 0
-          loops: Animation.Infinite
-          NumberAnimation { from: -4; to: 0; duration: 2300; easing.type: Easing.InOutSine }
-          NumberAnimation { from: 0; to: -4; duration: 2300; easing.type: Easing.InOutSine }
-        }
-
-        Item {
-          id: oppManaRingDisk
-          anchors.horizontalCenter: parent.horizontalCenter
-          y: opponentOrbsWing.floatY
-          width: parent.width
-          height: parent.height
-
-          transform: [
-            Rotation {
-              origin.x: oppManaRingDisk.width / 2
-              origin.y: oppManaRingDisk.height / 2
-              axis { x: 1; y: 0; z: 0 }
-              angle: 28
-            },
-            Rotation {
-              origin.x: oppManaRingDisk.width / 2
-              origin.y: oppManaRingDisk.height / 2
-              axis { x: 0; y: 1; z: 0 }
-              angle: -14
-            },
-            Rotation {
-              origin.x: oppManaRingDisk.width / 2
-              origin.y: oppManaRingDisk.height / 2
-              axis { x: 0; y: 0; z: 1 }
-              angle: 8
-            }
-          ]
-
-          Repeater {
-            model: arena.opponentManaColors
-            delegate: Item {
-              required property var modelData
-              required property int index
-              // Mirrored V/H around the circle (+90 deg instead of -90 deg)
-              readonly property real angleRad: (index * 60 + 90) * Math.PI / 180
-              readonly property real orbitR: 38
-              width: 22
-              height: 22
-              x: Math.round(oppManaRingDisk.width / 2 + Math.cos(angleRad) * orbitR - width / 2)
-              y: Math.round(oppManaRingDisk.height / 2 + Math.sin(angleRad) * orbitR - height / 2)
-
-              SoftShadow {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height - 5 - opponentOrbsWing.floatY * 0.65
-                width: 18
-                height: 10
-                offset: Qt.vector2d(0, 3)
-                radius: 5
-                blur: 10
-                spread: 1
-                color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.24 : 0.52)
-              }
-
-              SoftShadow {
-                anchors.fill: parent
-                offset: Qt.vector2d(0, 0)
-                radius: 11
-                blur: 11
-                spread: 1
-                color: Qt.rgba(Qt.color(modelData).r, Qt.color(modelData).g, Qt.color(modelData).b, arena.focusedIsLight ? 0.30 : 0.44)
-              }
-
-              Rectangle {
-                anchors.fill: parent
-                radius: 11
-                color: modelData
-                border.width: 1.5
-                border.color: Qt.darker(modelData, 1.45)
-
-                Rectangle {
-                  anchors.top: parent.top
-                  anchors.horizontalCenter: parent.horizontalCenter
-                  anchors.topMargin: 2.5
-                  width: 10
-                  height: 4
-                  radius: 2
-                  color: Qt.rgba(1, 1, 1, 0.44)
-                }
-              }
-            }
-          }
-        }
+        manaColors: arena.opponentManaColors
+        animateFloat: arena.active && arena.animateCard
+        isLightTheme: arena.focusedIsLight
+        mirrored: true
       }
 
       // ---- 3A. BOTTOM-LEFT CORNER: FAT FACE-DOWN LIBRARY DECK STACK (SAME REAL CARD SIZE, CLICKABLE) ----
@@ -898,112 +756,17 @@ Item {
       }
 
       // ---- 3B. BOTTOM-LEFT INBOARD: COMPACT FREE-FLOATING CIRCLE OF MANA ORBS ----
-      Item {
+      ManaOrbRing {
         id: leftWing
-        visible: arena.selectedTheme !== null
+        visible: arena.selectedTheme !== null && arena.manaPoolColors.length > 0
         anchors.left: libraryDeckStack.right
         anchors.leftMargin: 24
         y: Math.round(libraryDeckStack.y + (libraryDeckStack.height - height) * 0.5)
-        width: 112
-        height: 112
         z: 25
-
-        // Soft ambient float bob
-        property real floatY: 0
-        SequentialAnimation on floatY {
-          running: arena.animateCard && arena.visible && Commons.Style.duration(100) > 0
-          loops: Animation.Infinite
-          NumberAnimation { from: 0; to: -4; duration: 2200; easing.type: Easing.InOutSine }
-          NumberAnimation { from: -4; to: 0; duration: 2200; easing.type: Easing.InOutSine }
-        }
-
-        // Angled Floating Ring of Orbs (same local size as opponent orbs; 22° table tilt handles perspective)
-        Item {
-          id: manaRingDisk
-          anchors.horizontalCenter: parent.horizontalCenter
-          y: leftWing.floatY
-          width: parent.width
-          height: parent.height
-
-          transform: [
-            Rotation {
-              origin.x: manaRingDisk.width / 2
-              origin.y: manaRingDisk.height / 2
-              axis { x: 1; y: 0; z: 0 }
-              angle: 28
-            },
-            Rotation {
-              origin.x: manaRingDisk.width / 2
-              origin.y: manaRingDisk.height / 2
-              axis { x: 0; y: 1; z: 0 }
-              angle: 14
-            },
-            Rotation {
-              origin.x: manaRingDisk.width / 2
-              origin.y: manaRingDisk.height / 2
-              axis { x: 0; y: 0; z: 1 }
-              angle: -8
-            }
-          ]
-
-          // The 6 Theme Mana Orbs floating freely in a circle (60 deg apart)
-          Repeater {
-            model: arena.manaPoolColors
-            delegate: Item {
-              required property var modelData
-              required property int index
-              readonly property real angleRad: (index * 60 - 90) * Math.PI / 180
-              readonly property real orbitR: 38
-              width: 22
-              height: 22
-              x: Math.round(manaRingDisk.width / 2 + Math.cos(angleRad) * orbitR - width / 2)
-              y: Math.round(manaRingDisk.height / 2 + Math.sin(angleRad) * orbitR - height / 2)
-
-              // Soft blurred cast shadow on the playmat beneath each floating orb
-              SoftShadow {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height - 5 - leftWing.floatY * 0.65
-                width: 18
-                height: 10
-                offset: Qt.vector2d(0, 3)
-                radius: 5
-                blur: 10
-                spread: 1
-                color: Qt.rgba(0, 0, 0, arena.focusedIsLight ? 0.28 : 0.56)
-              }
-
-              // Soft Gaussian orb aura
-              SoftShadow {
-                anchors.fill: parent
-                offset: Qt.vector2d(0, 0)
-                radius: 11
-                blur: 11
-                spread: 1
-                color: Qt.rgba(Qt.color(modelData).r, Qt.color(modelData).g, Qt.color(modelData).b, arena.focusedIsLight ? 0.34 : 0.48)
-              }
-
-              // Polished spherical mana orb
-              Rectangle {
-                anchors.fill: parent
-                radius: 11
-                color: modelData
-                border.width: 1.5
-                border.color: Qt.darker(modelData, 1.45)
-
-                // Top glossy specular highlight
-                Rectangle {
-                  anchors.top: parent.top
-                  anchors.horizontalCenter: parent.horizontalCenter
-                  anchors.topMargin: 2.5
-                  width: 10
-                  height: 4
-                  radius: 2
-                  color: Qt.rgba(1, 1, 1, 0.44)
-                }
-              }
-            }
-          }
-        }
+        manaColors: arena.manaPoolColors
+        animateFloat: arena.active && arena.animateCard
+        isLightTheme: arena.focusedIsLight
+        mirrored: false
       }
 
       // ---- 4. LOWER-CENTER ALTAR ANCHOR (Close to Hand, Overlapping ~1/4 of Hand Cards!) ----
@@ -1053,7 +816,7 @@ Item {
         wallpapers: arena.themeWallpapers
         selectedIndex: arena.wallpaperIndex
         interactive: true
-        animateFloat: arena.animateCard
+        animateFloat: arena.active && arena.animateCard
         isLightTheme: arena.focusedIsLight
 
         cardWidth: arena.tableCardHeight
