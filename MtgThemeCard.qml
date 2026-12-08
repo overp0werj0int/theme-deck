@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import qs.Commons as Commons
 import "DeckModel.js" as DeckModel
@@ -278,8 +279,8 @@ Item {
         }
       }
 
-      // ---- 2. ART WINDOW (Theme Wallpaper, aligned flush on 6px grid) ----
-      Rectangle {
+      // ---- 2. ART WINDOW (Theme Wallpaper, rounded radius 7 matching all card surfaces) ----
+      Item {
         id: artFrame
         anchors.top: titleBar.bottom
         anchors.left: parent.left
@@ -288,53 +289,140 @@ Item {
         anchors.leftMargin: card.sectionPad
         anchors.rightMargin: card.sectionPad
         height: Math.round(innerFrame.height * 0.425)
-        radius: 6
-        color: card.colors.background
-        clip: true
 
-        // Fallback gradient swatch art if theme has no wallpaper image
+        readonly property bool useGpuMask: artFrame.GraphicsInfo.api !== GraphicsInfo.Software
+
+        // Source layer containing wallpaper + recessed top/bottom gradients
         Rectangle {
+          id: artContent
           anchors.fill: parent
-          visible: artImg.status !== Image.Ready
-          gradient: Gradient {
-            GradientStop { position: 0.0; color: card.colors.background }
-            GradientStop { position: 0.55; color: card.colors.surface }
-            GradientStop { position: 1.0; color: card.colors.accent }
+          radius: 7
+          color: card.colors.background
+          clip: true
+          layer.enabled: artFrame.useGpuMask
+          layer.smooth: true
+          visible: !artFrame.useGpuMask
+
+          // Fallback gradient swatch art if theme has no wallpaper image
+          Rectangle {
+            anchors.fill: parent
+            radius: 7
+            visible: artImg.status !== Image.Ready
+            gradient: Gradient {
+              GradientStop { position: 0.0; color: card.colors.background }
+              GradientStop { position: 0.55; color: card.colors.surface }
+              GradientStop { position: 1.0; color: card.colors.accent }
+            }
+          }
+
+          Image {
+            id: artImg
+            anchors.fill: parent
+            source: card.artUrl
+            fillMode: Image.PreserveAspectCrop
+            clip: true
+            asynchronous: true
+            cache: true
+            smooth: true
+            // Smaller decode target for unselected hand cards speeds up scrubbing & cuts VRAM
+            sourceSize.width: card.isCentered ? 480 : 300
+            sourceSize.height: card.isCentered ? 320 : 200
+          }
+
+          // Subtle recessed inner shadow at top & bottom of art window
+          Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 14
+            gradient: Gradient {
+              GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.36) }
+              GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.0) }
+            }
+          }
+          Rectangle {
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 18
+            gradient: Gradient {
+              GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.0) }
+              GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.42) }
+            }
           }
         }
 
-        Image {
-          id: artImg
+        // Anti-aliased rounded mask (radius 7, identical to Title / Type / Oracle sections)
+        Rectangle {
+          id: artMask
           anchors.fill: parent
-          source: card.artUrl
-          fillMode: Image.PreserveAspectCrop
-          asynchronous: true
-          cache: true
-          smooth: true
-          // Smaller decode target for unselected hand cards speeds up scrubbing & cuts VRAM
-          sourceSize.width: card.isCentered ? 480 : 300
-          sourceSize.height: card.isCentered ? 320 : 200
+          radius: 7
+          antialiasing: true
+          color: "#ffffff"
+          layer.enabled: artFrame.useGpuMask
+          layer.smooth: true
+          visible: false
         }
 
-        // Subtle recessed inner shadow at top & bottom of art window
-        Rectangle {
-          anchors.top: parent.top
-          anchors.left: parent.left
-          anchors.right: parent.right
-          height: 14
-          gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.36) }
-            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.0) }
-          }
+        // Hardware-accelerated GPU rounded-corner mask
+        MultiEffect {
+          anchors.fill: artContent
+          visible: artFrame.useGpuMask
+          source: artContent
+          maskEnabled: true
+          maskSource: artMask
+          maskThresholdMin: 0.5
+          maskSpreadAtMin: 1.0
         }
-        Rectangle {
-          anchors.bottom: parent.bottom
-          anchors.left: parent.left
-          anchors.right: parent.right
-          height: 18
-          gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.0) }
-            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.42) }
+
+        // Software-backend corner-rounding fallback (unused on GPU)
+        Canvas {
+          id: artSoftCorners
+          anchors.fill: parent
+          visible: !artFrame.useGpuMask
+          antialiasing: true
+          renderStrategy: Canvas.Cooperative
+          property color topCol: card.frame.frameTop
+          property color midCol: card.frame.frameMid
+          property color botCol: card.frame.frameBot
+          onTopColChanged: requestPaint()
+          onMidColChanged: requestPaint()
+          onBotColChanged: requestPaint()
+          onWidthChanged: requestPaint()
+          onHeightChanged: requestPaint()
+          onPaint: {
+            var ctx = getContext("2d")
+            ctx.reset()
+            ctx.clearRect(0, 0, width, height)
+            var r = 7
+            var w = width
+            var h = height
+            var yOff = artFrame.y
+            var fullH = Math.max(1, innerFrame.height)
+            var grad = ctx.createLinearGradient(0, -yOff, 0, fullH - yOff)
+            grad.addColorStop(0.0, topCol)
+            grad.addColorStop(0.5, midCol)
+            grad.addColorStop(1.0, botCol)
+            ctx.fillStyle = grad
+            ctx.beginPath()
+            // Outer rectangle (clockwise)
+            ctx.moveTo(0, 0)
+            ctx.lineTo(w, 0)
+            ctx.lineTo(w, h)
+            ctx.lineTo(0, h)
+            ctx.closePath()
+            // Inner rounded rectangle (counter-clockwise cutout for nonzero winding)
+            ctx.moveTo(0, r)
+            ctx.lineTo(0, h - r)
+            ctx.arcTo(0, h, r, h, r)
+            ctx.lineTo(w - r, h)
+            ctx.arcTo(w, h, w, h - r, r)
+            ctx.lineTo(w, r)
+            ctx.arcTo(w, 0, w - r, 0, r)
+            ctx.lineTo(r, 0)
+            ctx.arcTo(0, 0, 0, r, r)
+            ctx.closePath()
+            ctx.fill()
           }
         }
 
