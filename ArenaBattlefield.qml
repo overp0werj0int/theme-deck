@@ -73,10 +73,10 @@ Item {
 
   // Standard physical card size on the tilted table plane (anchored to Opponent's card on the table).
   // Every card lying on the table (opponent card, both decks, both landscape wallpaper wings, cast landing)
-  // uses this exact real-world size; tablePlane's single Matrix4x4 applies natural 50mm-lens perspective
-  // (16° X-tilt, camera distance d = 2400px around geometric board center) with zero fisheye skew.
-  readonly property real tableTiltDeg: 16
-  readonly property real tablePerspectiveD: 2400.0
+  // uses this exact real-world size; tablePlane's single Matrix4x4 applies telephoto perspective
+  // (10° X-tilt, camera distance d = 3200px around geometric board center) with minimal foreshortening.
+  readonly property real tableTiltDeg: 10
+  readonly property real tablePerspectiveD: 3200.0
   readonly property real tableTiltSin: Math.sin(tableTiltDeg * Math.PI / 180)
   readonly property real tableTiltCos: Math.cos(tableTiltDeg * Math.PI / 180)
   readonly property real tableOriginY: height * 0.50

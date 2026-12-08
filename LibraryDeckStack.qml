@@ -21,7 +21,7 @@ Item {
   readonly property int maxLayers: 18
   readonly property int minLayers: Math.max(8, Math.min(11, Math.max(8, Math.round(cardCount / 8))))
   readonly property real visibleLayers: maxLayers - (maxLayers - minLayers) * Math.max(0, Math.min(1, dealProgress))
-  readonly property real layerStep: Math.max(1.3, width * 0.011)
+  readonly property real layerStep: Math.max(0.9, width * 0.007)
   readonly property real stackThicknessPx: visibleLayers * layerStep
   readonly property real cardRadius: Math.max(8, Math.round(width * 0.062))
   property real hoverLift: (interactive && deckArea.containsMouse) ? -7 : 0
