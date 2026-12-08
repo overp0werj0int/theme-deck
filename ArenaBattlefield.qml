@@ -409,9 +409,9 @@ Item {
       // Centerline Battlefield Divider splitting Opponent's Half (top) and Our Half (bottom)
       Rectangle {
         id: centerDivider
-        x: 0
+        x: tableSurface.arenaLeft
         y: tableSurface.arenaMidY - 1
-        width: parent.width
+        width: tableSurface.arenaW
         height: 2
         z: 10
         gradient: Gradient {
@@ -845,13 +845,13 @@ Item {
       }
     }
 
-    // ---- 6. GENTLY ROTATING MANA ORB RINGS AT MIDLINE-BORDER INTERSECTIONS ----
-    // Placed on tablePlane (outside tableSurface's clip) so orbs orbit cleanly across the outer edges.
-    // Left border intersection = Player's theme mana pool; Right border intersection = Opponent's active theme.
+    // ---- 6. GENTLY ROTATING MANA ORB RINGS AT MIDLINE × INNER BORDER INTERSECTIONS ----
+    // Placed on tablePlane (outside tableSurface's clip) so orbs orbit cleanly without edge clipping.
+    // Left inner-border intersection = Player's theme mana pool; Right = Opponent's active theme.
     ManaOrbRing {
       id: leftWing
       visible: arena.selectedTheme !== null && arena.manaPoolColors.length > 0
-      x: Math.round(tableSurface.x - width / 2)
+      x: Math.round(tableSurface.x + tableSurface.arenaLeft - width / 2)
       y: Math.round(tableSurface.y + tableSurface.arenaMidY - height / 2)
       z: 10
       manaColors: arena.manaPoolColors
@@ -863,7 +863,7 @@ Item {
     ManaOrbRing {
       id: opponentOrbsWing
       visible: arena.activeTheme !== null && arena.opponentManaColors.length > 0
-      x: Math.round(tableSurface.x + tableSurface.width - width / 2)
+      x: Math.round(tableSurface.x + tableSurface.arenaRight - width / 2)
       y: Math.round(tableSurface.y + tableSurface.arenaMidY - height / 2)
       opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
       z: 10
