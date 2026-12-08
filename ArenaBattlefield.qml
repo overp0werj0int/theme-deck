@@ -73,18 +73,20 @@ Item {
 
   // Standard physical card size on the tilted table plane (anchored to Opponent's card on the table).
   // Every card lying on the table (opponent card, both decks, both landscape wallpaper wings, cast landing)
-  // uses this exact real-world size; Qt Quick's 22° X-tilt Rotation provides uniform 3D perspective.
-  readonly property real tableTiltDeg: 22
-  readonly property real tableTiltSin: 0.3746066
-  readonly property real tableTiltCos: 0.9271839
-  readonly property real tableOriginY: height * 0.62
+  // uses this exact real-world size; tablePlane's single Matrix4x4 applies natural 50mm-lens perspective
+  // (16° X-tilt, camera distance d = 2400px around geometric board center) with zero fisheye skew.
+  readonly property real tableTiltDeg: 16
+  readonly property real tablePerspectiveD: 2400.0
+  readonly property real tableTiltSin: Math.sin(tableTiltDeg * Math.PI / 180)
+  readonly property real tableTiltCos: Math.cos(tableTiltDeg * Math.PI / 180)
+  readonly property real tableOriginY: height * 0.50
   readonly property real tableCardScale: Math.min(0.74, (tableSurface.halfH - 22) / Math.max(1, arena.playedCardHeight))
   readonly property int tableCardWidth: Math.round(playedCardWidth * tableCardScale)
   readonly property int tableCardHeight: Math.round(playedCardHeight * tableCardScale)
 
   function projectTableScale(localY) {
     var dy = localY - arena.tableOriginY
-    return 1024.0 / Math.max(256.0, 1024.0 - dy * arena.tableTiltSin)
+    return arena.tablePerspectiveD / Math.max(256.0, arena.tablePerspectiveD - dy * arena.tableTiltSin)
   }
   function projectTableX(localX, localY) {
     var ox = arena.width / 2
@@ -95,7 +97,7 @@ Item {
     return Math.round(arena.tableOriginY + dy * arena.tableTiltCos * projectTableScale(localY))
   }
 
-  // Screen-space Y of the lowered card slot inside `arena` (exact 22° perspective projection)
+  // Screen-space Y of the lowered card slot inside `arena` (exact table perspective projection)
   readonly property real altarLocalCenterY: playedCardSlot.y + playedCardSlot.height / 2 + 4
   readonly property real altarCenterY: projectTableY(altarLocalCenterY)
   // Exact screen-space cast landing Y & perspective-matched scale inside our half's summoning altar
@@ -161,7 +163,7 @@ Item {
     }
   }
 
-  // Smooth MTG Arena card-cast arc: lifts, flies to our half's cast point into 22 deg perspective,
+  // Smooth MTG Arena card-cast arc: lifts, flies to our half's cast point into table perspective,
   // and dissolves the opponent's active theme card in shimmering starlight
   SequentialAnimation {
     id: castAnim
@@ -274,11 +276,22 @@ Item {
     width: parent.width
     height: parent.height
 
-    transform: Rotation {
-      origin.x: tablePlane.width / 2
-      origin.y: tablePlane.height * 0.62
-      axis { x: 1; y: 0; z: 0 }
-      angle: 22
+    transform: Matrix4x4 {
+      readonly property real ox: tablePlane.width * 0.50
+      readonly property real oy: arena.tableOriginY
+      readonly property real s: arena.tableTiltSin
+      readonly property real c: arena.tableTiltCos
+      readonly property real d: arena.tablePerspectiveD
+      readonly property real k: s / d
+      // Planar 2D perspective homography matching QQuickRotation's projected X-tilt
+      // at camera distance d, keeping z' = z = 0 so QSG never near/far-clips the plane
+      // while remaining invertible (det = cos(theta)) for exact pointer hit-testing.
+      matrix: Qt.matrix4x4(
+        1,  -ox * k,     0,  ox * oy * k,
+        0,   c - oy * k, 0,  oy * (1 - c + oy * k),
+        0,   0,          1,  0,
+        0,  -k,          0,  1 + oy * k
+      )
     }
 
     MouseArea {

@@ -24,15 +24,15 @@ Item {
   readonly property var frame: DeckModel.themeCardFrame(colors, themeData ? themeData.mode : "dark")
   readonly property string artUrl: DeckModel.fileUrl(wallpaperPath)
 
-  readonly property real targetLift: isElevated ? -9 : (isHovered ? -4 : 0)
+  readonly property real targetLift: isElevated ? -8 : (isHovered ? -4 : 0)
   property real liftOffset: targetLift
   Behavior on liftOffset { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
 
   // Grounded blurred shadow on the playmat (deepens & softens as the card elevates)
   SoftShadow {
     anchors.centerIn: parent
-    width: parent.width * (wpCard.isElevated ? 0.99 : 0.95)
-    height: parent.height * (wpCard.isElevated ? 0.94 : 0.90)
+    width: parent.width * 0.98
+    height: parent.height * 0.96
     offset: Qt.vector2d(0, wpCard.isElevated ? (10 - wpCard.floatOffset * 0.45) : (wpCard.isHovered ? 6 : 3))
     radius: wpCard.outerRadius
     blur: wpCard.isElevated ? 26 : (wpCard.isHovered ? 16 : 10)
@@ -45,22 +45,19 @@ Item {
     Behavior on blur { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
   }
 
-  // Landscape card using the exact shared MtgCardFrame + MtgRoundedArt (border, theme area, rounded wallpaper)
+  // Landscape card at exact 1:1 physical table card size (selection shown via lift + shadow, never resizing)
   MtgCardFrame {
     id: cardShell
     x: 0
     y: wpCard.liftOffset + wpCard.floatOffset
     width: parent.width
     height: parent.height
-    scale: wpCard.isElevated ? 1.07 : (wpCard.isHovered ? 1.03 : 0.98)
     frame: wpCard.frame
     outerRadius: wpCard.outerRadius
     innerRadius: wpCard.innerRadius
     outerPad: wpCard.outerPad
     bottomPad: wpCard.outerPad
     showSheen: wpCard.isElevated
-
-    Behavior on scale { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
 
     MtgRoundedArt {
       anchors.fill: parent
