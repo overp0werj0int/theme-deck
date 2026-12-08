@@ -96,20 +96,6 @@ Item {
   }
   onIsCenteredChanged: if (!isCentered) bobOffset = 0
 
-  // Soft outer aura glow behind centered or active theme card
-  Rectangle {
-    anchors.fill: cardBody
-    anchors.margins: card.isCentered ? -5 : -2
-    radius: 17
-    color: "transparent"
-    border.width: card.isCentered ? 2 : (card.isActiveTheme ? 1 : 0)
-    border.color: card.isActiveTheme
-      ? Qt.rgba(0.95, 0.76, 0.30, card.isCentered ? 0.92 : 0.55)
-      : Qt.rgba(Qt.color(card.colors.accent).r, Qt.color(card.colors.accent).g, Qt.color(card.colors.accent).b, card.isCentered ? 0.80 : 0.0)
-    opacity: card.isCentered || card.isActiveTheme ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
-  }
-
   // Soft drop shadow
   Rectangle {
     x: 4
@@ -469,7 +455,7 @@ Item {
           text: (card.isLegendary ? "Legendary Theme — " : "Theme — ") + card.modeLabel() + " · " + card.sourceLabel()
           color: card.frame.titleInk
           font.family: card.serifFont
-          font.pixelSize: card.height < 320 ? 9 : 10
+          font.pixelSize: card.height <= 305 ? 8 : (card.height < 320 ? 9 : 10)
           font.bold: true
           elide: Text.ElideRight
         }

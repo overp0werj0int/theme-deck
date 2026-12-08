@@ -448,11 +448,12 @@ function cardFlightTransform(offset, stageWidth, cardWidth, altarCenterY, handCe
     }
   }
 
-  // Hand layout geometry (compact fanned cards scaled to ~0.68 -> 0.48 of the played card)
+  // Hand layout geometry (compact fanned cards scaled to ~0.68 -> 0.48 of the played card).
+  // Tighter center gap lets the lowered played card naturally overlap ~1/4 of adjacent hand cards.
   var handSlot1Scale = 0.68
   var handCardW = cardWidth * handSlot1Scale
-  var centerGap = handCardW * 0.86
-  var baseGap = Math.min(handCardW * 0.72, Math.max(72, (stageWidth * 0.86 - handCardW) / 13.0))
+  var centerGap = handCardW * 0.64
+  var baseGap = Math.min(handCardW * 0.70, Math.max(70, (stageWidth * 0.84 - handCardW) / 13.0))
 
   // Compute hand target pose for |offset| >= 1 (evaluated at clampedEff >= 1)
   var eff = Math.max(1, absOff)

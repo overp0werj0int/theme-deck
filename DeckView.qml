@@ -409,6 +409,19 @@ Item {
     persistState()
   }
 
+  function selectCardWallpaper(index) {
+    if (!selectedTheme) return
+    var wps = selectedTheme.wallpapers || []
+    if (wps.length === 0) return
+    var target = Math.max(0, Math.min(wps.length - 1, index))
+    var cur = wallpaperIndices[selectedTheme.slug] || 0
+    if (target === cur) return
+    navDirection = target > cur ? 1 : -1
+    var copy = Object.assign({}, wallpaperIndices)
+    copy[selectedTheme.slug] = target
+    wallpaperIndices = copy
+  }
+
   function cycleCardWallpaper(delta) {
     if (!selectedTheme) return
     var wps = selectedTheme.wallpapers || []
@@ -887,10 +900,10 @@ Item {
     ArenaBattlefield {
       id: battlefield
       anchors.top: parent.top
-      anchors.topMargin: 28
+      anchors.topMargin: 22
       anchors.horizontalCenter: parent.horizontalCenter
-      width: Math.min(parent.width - 72, 1380)
-      height: Math.max(430, parent.height - root.handHeight - 44)
+      width: Math.min(parent.width - 64, 1400)
+      height: Math.max(460, parent.height - 178)
       opacity: root.isPeek ? 0 : 1
       visible: opacity > 0.01
       z: 10
@@ -972,7 +985,10 @@ Item {
       }
       onFavouriteToggled: root.toggleFavourite()
       onApplyRequested: root.applySelectedTheme()
-      onWallpaperCycled: function(delta) { root.cycleCardWallpaper(delta) }
+      onWallpaperSelected: function(idx) {
+        root.selectCardWallpaper(idx)
+        keyCatcher.forceActiveFocus()
+      }
       onPeekRequested: root.activeModal = "peek"
       onDeleteRequested: root.activeModal = "deleteConfirm"
       onFocusDeckRequested: keyCatcher.forceActiveFocus()
@@ -997,8 +1013,10 @@ Item {
       z: 20
       Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
 
-      readonly property real altarCenterY: battlefield.y + battlefield.altarCenterY
-      readonly property real handCenterY: root.height - Math.round(root.handHeight * 0.46)
+      // Seat the played card close to the foreground hand so its lower quarter naturally
+      // overlaps the top quarter of adjacent hand cards.
+      readonly property real altarCenterY: battlefield.y + battlefield.altarCenterY + 34
+      readonly property real handCenterY: root.height - Math.round(root.handHeight * 0.44)
 
       Repeater {
         model: 15
