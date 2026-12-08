@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import qs.Commons as Commons
 import "DeckModel.js" as DeckModel
 
@@ -44,6 +45,11 @@ Item {
   readonly property int safeWpIndex: wpCount > 0 ? ((wallpaperIndex % wpCount) + wpCount) % wpCount : 0
   readonly property string artPath: wpCount > 0 ? wallpapers[safeWpIndex] : ((themeData && themeData.preview) ? themeData.preview : "")
   readonly property string artUrl: DeckModel.fileUrl(artPath)
+  readonly property int outerPad: 8
+  readonly property int sectionPad: 6
+  readonly property int contentPad: 6
+  readonly property int bottomStripH: 26
+
   readonly property string serifFont: "Noto Serif"
   readonly property string monoFont: Commons.Style.font.family
 
@@ -136,17 +142,17 @@ Item {
       }
     }
 
-    // Inner MTG Mana Frame (clean theme-colored body, no stacked thin pinline borders)
+    // Inner MTG Mana Frame (clean theme-colored body, uniform 8px outer margin)
     Rectangle {
       id: innerFrame
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      anchors.topMargin: 8
-      anchors.leftMargin: 8
-      anchors.rightMargin: 8
-      anchors.bottomMargin: 24
+      anchors.topMargin: card.outerPad
+      anchors.leftMargin: card.outerPad
+      anchors.rightMargin: card.outerPad
+      anchors.bottomMargin: card.bottomStripH
       radius: 9
       antialiasing: true
       gradient: Gradient {
@@ -155,15 +161,15 @@ Item {
         GradientStop { position: 1.0; color: card.frame.frameBot }
       }
 
-      // ---- 1. TITLE BAR (Clean colored rounded rectangle, no border) ----
+      // ---- 1. TITLE BAR (Clean colored rounded rectangle, uniform 6px grid) ----
       Rectangle {
         id: titleBar
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: 6
-        anchors.leftMargin: 6
-        anchors.rightMargin: 6
+        anchors.topMargin: card.sectionPad
+        anchors.leftMargin: card.sectionPad
+        anchors.rightMargin: card.sectionPad
         height: 26
         radius: 7
         antialiasing: true
@@ -172,7 +178,7 @@ Item {
         Row {
           id: manaCostRow
           anchors.right: parent.right
-          anchors.rightMargin: 6
+          anchors.rightMargin: card.contentPad
           anchors.verticalCenter: parent.verticalCenter
           spacing: 3
 
@@ -237,9 +243,9 @@ Item {
 
         PlainText {
           anchors.left: parent.left
-          anchors.leftMargin: 7
+          anchors.leftMargin: card.contentPad
           anchors.right: manaCostRow.left
-          anchors.rightMargin: 5
+          anchors.rightMargin: card.contentPad
           anchors.verticalCenter: parent.verticalCenter
           text: card.themeData ? card.themeData.name : ""
           color: card.frame.titleInk
@@ -250,16 +256,16 @@ Item {
         }
       }
 
-      // ---- 2. ART WINDOW (Theme Wallpaper, aligned flush with sections, borderless) ----
+      // ---- 2. ART WINDOW (Theme Wallpaper, aligned flush on 6px grid) ----
       Rectangle {
         id: artFrame
         anchors.top: titleBar.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: 5
-        anchors.leftMargin: 6
-        anchors.rightMargin: 6
-        height: Math.round(innerFrame.height * 0.455)
+        anchors.topMargin: card.sectionPad
+        anchors.leftMargin: card.sectionPad
+        anchors.rightMargin: card.sectionPad
+        height: Math.round(innerFrame.height * 0.425)
         radius: 6
         color: card.colors.background
         clip: true
@@ -389,15 +395,15 @@ Item {
         }
       }
 
-      // ---- 3. TYPE LINE BAR (Clean colored rounded rectangle, no border) ----
+      // ---- 3. TYPE LINE BAR (Clean colored rounded rectangle, uniform 6px grid) ----
       Rectangle {
         id: typeBar
         anchors.top: artFrame.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: 5
-        anchors.leftMargin: 6
-        anchors.rightMargin: 6
+        anchors.topMargin: card.sectionPad
+        anchors.leftMargin: card.sectionPad
+        anchors.rightMargin: card.sectionPad
         height: 22
         radius: 7
         antialiasing: true
@@ -407,7 +413,7 @@ Item {
         Item {
           id: setSymbol
           anchors.right: parent.right
-          anchors.rightMargin: 6
+          anchors.rightMargin: card.contentPad
           anchors.verticalCenter: parent.verticalCenter
           width: 14
           height: 14
@@ -434,9 +440,9 @@ Item {
 
         PlainText {
           anchors.left: parent.left
-          anchors.leftMargin: 7
+          anchors.leftMargin: card.contentPad
           anchors.right: setSymbol.left
-          anchors.rightMargin: 5
+          anchors.rightMargin: card.contentPad
           anchors.verticalCenter: parent.verticalCenter
           text: (card.isLegendary ? "Legendary Theme — " : "Theme — ") + card.modeLabel() + " · " + card.sourceLabel()
           color: card.frame.titleInk
@@ -447,17 +453,17 @@ Item {
         }
       }
 
-      // ---- 4. ORACLE / PALETTE TEXT BOX (Clean colored rounded rectangle, no border) ----
+      // ---- 4. ORACLE / PALETTE TEXT BOX (Clean colored rounded rectangle, uniform 6px grid) ----
       Rectangle {
         id: oracleBox
         anchors.top: typeBar.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.topMargin: 5
-        anchors.leftMargin: 6
-        anchors.rightMargin: 6
-        anchors.bottomMargin: 6
+        anchors.topMargin: card.sectionPad
+        anchors.leftMargin: card.sectionPad
+        anchors.rightMargin: card.sectionPad
+        anchors.bottomMargin: card.sectionPad
         radius: 7
         antialiasing: true
         color: card.frame.oracleBg
@@ -465,11 +471,11 @@ Item {
 
         Column {
           anchors.fill: parent
-          anchors.margins: card.height < 320 ? 4 : (card.height < 360 ? 5 : 7)
-          spacing: card.height < 320 ? 3 : (card.height < 360 ? 4 : 5)
+          anchors.margins: card.contentPad
+          spacing: card.height < 320 ? 3 : 5
 
-          // Base UI roles bar (BG / SRF / FG / ACC)
-          Row {
+          // Base UI roles bar (BG / SRF / FG / ACC) — pixel-flush RowLayout
+          RowLayout {
             width: parent.width
             spacing: 4
 
@@ -482,8 +488,8 @@ Item {
               ]
               delegate: Rectangle {
                 required property var modelData
-                width: (parent.width - 12) / 4
-                height: card.height < 320 ? 16 : (card.height < 360 ? 18 : 20)
+                Layout.fillWidth: true
+                Layout.preferredHeight: card.height < 320 ? 16 : (card.height < 360 ? 18 : 20)
                 radius: 4
                 color: modelData.hex
                 border.width: 1
@@ -504,10 +510,10 @@ Item {
             }
           }
 
-          // Six ANSI chromatic palette gems
-          Row {
+          // Six ANSI chromatic palette gems — pixel-flush RowLayout matching role bar width
+          RowLayout {
             width: parent.width
-            spacing: 3
+            spacing: 4
 
             Repeater {
               model: [
@@ -520,9 +526,9 @@ Item {
               ]
               delegate: Rectangle {
                 required property var modelData
-                width: (parent.width - 15) / 6
-                height: 11
-                radius: 2.5
+                Layout.fillWidth: true
+                Layout.preferredHeight: card.height < 320 ? 10 : 12
+                radius: 3
                 color: modelData
                 border.width: 1
                 border.color: Qt.darker(modelData, 1.35)
@@ -568,10 +574,10 @@ Item {
             }
           }
 
-          // Italic serif flavor text
+          // Italic serif flavor text aligned full-width to the card grid
           PlainText {
             visible: card.height >= 285
-            width: parent.width - 42
+            width: parent.width
             text: "“" + (card.mana.flavor || "") + "”"
             color: card.frame.mutedInk
             font.family: card.serifFont
@@ -585,63 +591,71 @@ Item {
       }
     }
 
-    // ---- 5. HOLOFOIL OVAL STAMP (Legendary / Active / Favourite cards) ----
-    Rectangle {
-      visible: card.isLegendary
-      anchors.horizontalCenter: parent.horizontalCenter
-      anchors.bottom: parent.bottom
-      anchors.bottomMargin: 17
-      width: 24
-      height: 11
-      radius: 5.5
-      border.width: 1
-      border.color: card.isActiveTheme ? "#ffe296" : "#d9c27a"
-      gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.0; color: "#8c6d2c" }
-        GradientStop { position: 0.35; color: "#f7df94" }
-        GradientStop { position: 0.65; color: "#c2e6f5" }
-        GradientStop { position: 1.0; color: "#8a6b2b" }
-      }
-    }
-
-    // ---- 6. BOTTOM COLLECTOR STRIP (in black border) ----
-    PlainText {
+    // ---- 5–7. UNIFIED BOTTOM STRIP (Collector · Holofoil · P/T on one centerline) ----
+    Item {
+      id: bottomStrip
       anchors.left: parent.left
-      anchors.leftMargin: 12
-      anchors.bottom: parent.bottom
-      anchors.bottomMargin: 6
-      text: card.padCollector(card.deckIndex + 1) + "/" + card.padCollector(card.deckCount) + " · OMR · " + card.mana.identity
-      color: card.frame.collectorInk
-      font.family: card.monoFont
-      font.pixelSize: 8
-      font.letterSpacing: 0.4
-    }
-
-    // ---- 7. POWER / TOUGHNESS PILL (Clean colored rounded rectangle, no border) ----
-    Rectangle {
-      id: ptBox
       anchors.right: parent.right
-      anchors.rightMargin: 12
       anchors.bottom: parent.bottom
-      anchors.bottomMargin: 10
-      height: 22
-      width: Math.max(46, Math.round(ptText.implicitWidth) + 16)
-      radius: 7
-      antialiasing: true
-      color: card.isActiveTheme ? "#e6be5a" : card.frame.plateBg
+      anchors.leftMargin: card.outerPad + card.sectionPad
+      anchors.rightMargin: card.outerPad + card.sectionPad
+      height: card.bottomStripH
 
+      // Collector info (left-aligned with card sections)
       PlainText {
-        id: ptText
-        anchors.centerIn: parent
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: 0.5
-        text: Math.round((card.themeData && card.themeData.contrast) ? card.themeData.contrast : 7) + "/" + Math.max(1, card.wpCount)
-        color: card.isActiveTheme ? "#161410" : card.frame.titleInk
-        font.family: card.serifFont
-        font.pixelSize: 11
-        font.bold: true
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+        text: card.width < 235
+          ? (card.padCollector(card.deckIndex + 1) + "/" + card.padCollector(card.deckCount) + " · " + card.mana.identity)
+          : (card.padCollector(card.deckIndex + 1) + "/" + card.padCollector(card.deckCount) + " · OMR · " + card.mana.identity)
+        color: card.frame.collectorInk
+        font.family: card.monoFont
+        font.pixelSize: 8
+        font.letterSpacing: 0.2
+      }
+
+      // Holofoil oval stamp (centered horizontally & vertically in bottom strip)
+      Rectangle {
+        visible: card.isLegendary
+        anchors.centerIn: parent
+        width: 20
+        height: 9
+        radius: 4.5
+        border.width: 1
+        border.color: card.isActiveTheme ? "#ffe296" : "#d9c27a"
+        gradient: Gradient {
+          orientation: Gradient.Horizontal
+          GradientStop { position: 0.0; color: "#8c6d2c" }
+          GradientStop { position: 0.35; color: "#f7df94" }
+          GradientStop { position: 0.65; color: "#c2e6f5" }
+          GradientStop { position: 1.0; color: "#8a6b2b" }
+        }
+      }
+
+      // Power / Toughness pill (right-aligned with card sections)
+      Rectangle {
+        id: ptBox
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        height: 18
+        width: Math.max(42, Math.round(ptText.implicitWidth) + 14)
+        radius: 6
+        antialiasing: true
+        color: card.isActiveTheme ? "#e6be5a" : card.frame.plateBg
+
+        PlainText {
+          id: ptText
+          anchors.centerIn: parent
+          anchors.verticalCenterOffset: 0.5
+          text: Math.round((card.themeData && card.themeData.contrast) ? card.themeData.contrast : 7) + "/" + Math.max(1, card.wpCount)
+          color: card.isActiveTheme ? "#161410" : card.frame.titleInk
+          font.family: card.serifFont
+          font.pixelSize: 10
+          font.bold: true
+          horizontalAlignment: Text.AlignHCenter
+          verticalAlignment: Text.AlignVCenter
+        }
       }
     }
 
