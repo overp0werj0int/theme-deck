@@ -318,8 +318,9 @@ Item {
           asynchronous: true
           cache: true
           smooth: true
-          sourceSize.width: 520
-          sourceSize.height: 340
+          // Smaller decode target for unselected hand cards speeds up scrubbing & cuts VRAM
+          sourceSize.width: card.isCentered ? 480 : 300
+          sourceSize.height: card.isCentered ? 320 : 200
         }
 
         // Subtle recessed inner shadow at top & bottom of art window
@@ -468,7 +469,7 @@ Item {
           text: (card.isLegendary ? "Legendary Theme — " : "Theme — ") + card.modeLabel() + " · " + card.sourceLabel()
           color: card.frame.titleInk
           font.family: card.serifFont
-          font.pixelSize: 10
+          font.pixelSize: card.height < 320 ? 9 : 10
           font.bold: true
           elide: Text.ElideRight
         }
@@ -493,8 +494,8 @@ Item {
 
         Column {
           anchors.fill: parent
-          anchors.margins: card.height < 360 ? 5 : 7
-          spacing: card.height < 360 ? 4 : 5
+          anchors.margins: card.height < 320 ? 4 : (card.height < 360 ? 5 : 7)
+          spacing: card.height < 320 ? 3 : (card.height < 360 ? 4 : 5)
 
           // Base UI roles bar (BG / SRF / FG / ACC)
           Row {
@@ -511,7 +512,7 @@ Item {
               delegate: Rectangle {
                 required property var modelData
                 width: (parent.width - 12) / 4
-                height: card.height < 360 ? 17 : 20
+                height: card.height < 320 ? 15 : (card.height < 360 ? 17 : 20)
                 radius: 3
                 color: modelData.hex
                 border.width: 1
@@ -595,14 +596,15 @@ Item {
 
           // Italic serif flavor text
           PlainText {
+            visible: card.height >= 285
             width: parent.width - 42
             text: "“" + (card.mana.flavor || "") + "”"
             color: card.frame.mutedInk
             font.family: card.serifFont
-            font.pixelSize: 9
+            font.pixelSize: card.height < 320 ? 8 : 9
             font.italic: true
             wrapMode: Text.WordWrap
-            maximumLineCount: 2
+            maximumLineCount: card.height < 320 ? 1 : 2
             elide: Text.ElideRight
           }
         }

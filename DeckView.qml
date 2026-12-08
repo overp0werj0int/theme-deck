@@ -15,6 +15,7 @@ Item {
   signal dismissRequested()
 
   property bool loading: false
+  property bool dismissingAfterCast: false
   property string currentThemeSlug: ""
   property var allThemes: []
   property var filteredThemes: []
@@ -61,7 +62,7 @@ Item {
     return selectedTheme.preview || ""
   }
 
-  // ---- Live Theme-Synced Arena & Chrome Palette ----
+  // ---- Snappy Theme-Synced Arena & Chrome Palette (140ms GPU transitions) ----
   readonly property bool focusedIsLight: !!(selectedTheme && selectedTheme.mode === "light")
 
   property color focusedBg: (selectedTheme && selectedTheme.colors && selectedTheme.colors.background)
@@ -79,13 +80,13 @@ Item {
   property color focusedGreen: (selectedTheme && selectedTheme.colors && selectedTheme.colors.green)
     ? selectedTheme.colors.green : "#69d494"
 
-  Behavior on focusedBg      { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
-  Behavior on focusedSurface { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
-  Behavior on focusedFg      { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
-  Behavior on focusedAccent  { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
-  Behavior on focusedRed     { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
-  Behavior on focusedYellow  { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
-  Behavior on focusedGreen   { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
+  Behavior on focusedBg      { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
+  Behavior on focusedSurface { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
+  Behavior on focusedFg      { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
+  Behavior on focusedAccent  { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
+  Behavior on focusedRed     { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
+  Behavior on focusedYellow  { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
+  Behavior on focusedGreen   { ColorAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
 
   readonly property color chromeBg: Qt.rgba(focusedBg.r, focusedBg.g, focusedBg.b, focusedIsLight ? 0.92 : 0.88)
   readonly property color chromeModalBg: Qt.rgba(focusedBg.r, focusedBg.g, focusedBg.b, 0.96)
@@ -100,46 +101,65 @@ Item {
   readonly property color chromeAccentInk: DeckModel.hexToHsl(focusedAccent.toString()).l > 0.55 ? "#12141a" : "#ffffff"
 
   readonly property bool isPeek: activeModal === "peek"
-  readonly property int cardHeight: Math.round(Math.max(310, Math.min(400, root.height * 0.44)))
+  readonly property int cardHeight: Math.round(Math.max(296, Math.min(378, root.height * 0.42)))
   readonly property int cardWidth: Math.round(cardHeight / 1.397)
 
-  // Double-buffered fullscreen background preview (zero flicker, race-free)
+  // Double-buffered fullscreen background preview with 55ms scrub debounce so rapid wheel/key
+  // flicking never clogs Qt's image decode thread pool with skipped intermediate wallpapers.
   readonly property string bgTargetUrl: DeckModel.fileUrl(activePreviewPath)
+  property string bgCommittedUrl: ""
   property string bgSourceA: ""
   property string bgSourceB: ""
   property bool bgShowingA: true
 
   function checkBackgroundReady() {
-    if (!bgTargetUrl) return
-    if (bgShowingA && bgImgB.status === Image.Ready && String(bgImgB.source) === bgTargetUrl) {
+    if (!bgCommittedUrl) return
+    if (bgShowingA && bgImgB.status === Image.Ready && String(bgImgB.source) === bgCommittedUrl) {
       bgShowingA = false
-    } else if (!bgShowingA && bgImgA.status === Image.Ready && String(bgImgA.source) === bgTargetUrl) {
+    } else if (!bgShowingA && bgImgA.status === Image.Ready && String(bgImgA.source) === bgCommittedUrl) {
       bgShowingA = true
     }
+  }
+
+  function commitBackgroundUrl(url) {
+    if (!url) return
+    bgCommittedUrl = url
+    if (!bgSourceA && !bgSourceB) {
+      bgSourceA = url
+      bgShowingA = true
+      return
+    }
+    if (bgShowingA) {
+      if (bgSourceA === url) return
+      bgSourceB = url
+    } else {
+      if (bgSourceB === url) return
+      bgSourceA = url
+    }
+    Qt.callLater(checkBackgroundReady)
+  }
+
+  Timer {
+    id: bgDebounceTimer
+    interval: 55
+    repeat: false
+    onTriggered: root.commitBackgroundUrl(root.bgTargetUrl)
   }
 
   onBgTargetUrlChanged: {
     if (!bgTargetUrl) return
     if (!bgSourceA && !bgSourceB) {
-      bgSourceA = bgTargetUrl
-      bgShowingA = true
-      return
-    }
-    if (bgShowingA) {
-      if (bgSourceA === bgTargetUrl) return
-      bgSourceB = bgTargetUrl
+      commitBackgroundUrl(bgTargetUrl)
     } else {
-      if (bgSourceB === bgTargetUrl) return
-      bgSourceA = bgTargetUrl
+      bgDebounceTimer.restart()
     }
-    Qt.callLater(checkBackgroundReady)
   }
 
+  // Crisp 125ms glide for ultra-responsive keyboard hold and mouse wheel flicks
   Behavior on visualIndex {
     NumberAnimation {
-      duration: Commons.Style.duration(220)
-      easing.type: Easing.Bezier
-      easing.bezierCurve: Commons.Style.easeOut
+      duration: Commons.Style.duration(125)
+      easing.type: Easing.OutCubic
     }
   }
   onSelectedIndexChanged: visualIndex = selectedIndex
@@ -155,6 +175,8 @@ Item {
   }
 
   function prepareOpen(payloadJson) {
+    dismissingAfterCast = false
+    battlefield.resetCastState()
     var parsed = null
     if (payloadJson && typeof payloadJson === "string" && payloadJson.length <= 2048) {
       try { parsed = JSON.parse(payloadJson) } catch (e) { parsed = null }
@@ -168,8 +190,10 @@ Item {
   }
 
   function prepareClose() {
+    dismissingAfterCast = false
     activeModal = "none"
     battlefield.blurSearch()
+    battlefield.resetCastState()
   }
 
   // ---- Navigation & Deck Actions ----
@@ -204,6 +228,7 @@ Item {
   }
 
   function step(delta) {
+    if (battlefield.casting) return
     var n = filteredThemes.length
     if (n === 0) return
     var next = selectedIndex + delta
@@ -213,18 +238,21 @@ Item {
   }
 
   function jumpTo(index) {
+    if (battlefield.casting) return
     var n = filteredThemes.length
     if (n === 0) return
     selectedIndex = Math.max(0, Math.min(n - 1, index))
   }
 
   function jumpRandom() {
+    if (battlefield.casting) return
     var n = filteredThemes.length
     if (n <= 1) return
     selectedIndex = DeckModel.pickRandomIndex(n, selectedIndex)
   }
 
   function jumpSpectrum(normPos) {
+    if (battlefield.casting) return
     var idx = DeckModel.findSpectrumJumpIndex(filteredThemes, normPos)
     if (idx >= 0) selectedIndex = idx
   }
@@ -287,20 +315,48 @@ Item {
     wallpaperIndices = copy
   }
 
+  function isKnownThemeSlug(slug) {
+    if (!slug || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(slug) || slug.indexOf("..") !== -1) return false
+    for (var i = 0; i < allThemes.length; i++) {
+      if (allThemes[i] && allThemes[i].slug === slug) return true
+    }
+    return false
+  }
+
+  // Kick off omarchy-theme-set IMMEDIATELY while playing the ~300ms card-slam cast animation!
   function applySelectedTheme() {
-    if (!selectedTheme || applyProc.running) return
+    if (!selectedTheme || battlefield.casting || applyProc.running) return
     var slug = selectedTheme.slug
+    if (!isKnownThemeSlug(slug)) return
     var wpIdx = wallpaperIndices[slug] || 0
     var wps = selectedTheme.wallpapers || []
     var customWp = (wpIdx > 0 && wpIdx < wps.length) ? wps[wpIdx] : ""
     currentThemeSlug = slug
-    var args = ["/usr/bin/python3", "-I", "-S", helperScript, "apply", slug]
-    if (customWp) args.push(customWp)
     applyBuf = ""
-    applyProc.command = args
+
+    // Fast path: invoke omarchy-theme-set directly via argv array (zero Python startup latency!)
+    if (!customWp && omarchyPath) {
+      applyProc.command = [omarchyPath + "/bin/omarchy-theme-set", slug]
+    } else {
+      var args = ["/usr/bin/python3", "-I", "-S", helperScript, "apply", slug]
+      if (customWp) args.push(customWp)
+      applyProc.command = args
+    }
     applyProc.running = true
     applyKillTimer.restart()
-    dismissRequested()
+
+    // Play the quick card-onto-table cast animation concurrently with the theme switch
+    battlefield.playCastAnimation()
+  }
+
+  Timer {
+    id: postCastDismissTimer
+    interval: 85
+    repeat: false
+    onTriggered: {
+      root.dismissingAfterCast = false
+      root.dismissRequested()
+    }
   }
 
   // ---- Bounded Subprocess Execution ----
@@ -337,6 +393,7 @@ Item {
       var keepSlug = selectedTheme ? selectedTheme.slug : currentThemeSlug
       allThemes = doc.themes.slice(0, 256)
       rebuildDeck(keepSlug)
+      if (bgTargetUrl && !bgCommittedUrl) commitBackgroundUrl(bgTargetUrl)
       Qt.callLater(checkBackgroundReady)
     } catch (e) {
       console.warn("mtg-theme-switcher: failed to parse scan output:", e)
@@ -541,6 +598,10 @@ Item {
     if (deleteProc.running) deleteProc.signal(15)
   }
 
+  // Smooth fade-out after card-cast animation finishes
+  opacity: dismissingAfterCast ? 0 : 1
+  Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(85); easing.type: Easing.OutCubic } }
+
   // ---- 1. LIVE FULLSCREEN WALLPAPER PREVIEW (Double-Buffered) ----
   Rectangle {
     anchors.fill: parent
@@ -555,11 +616,11 @@ Item {
       asynchronous: true
       cache: true
       smooth: true
-      sourceSize.width: Math.max(1280, root.width)
-      sourceSize.height: Math.max(720, root.height)
+      sourceSize.width: Math.min(1920, Math.max(1280, root.width))
+      sourceSize.height: Math.min(1200, Math.max(720, root.height))
       opacity: root.bgShowingA ? 1 : 0
       onStatusChanged: root.checkBackgroundReady()
-      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(240); easing.type: Easing.OutCubic } }
+      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(170); easing.type: Easing.OutCubic } }
     }
 
     Image {
@@ -571,22 +632,22 @@ Item {
       asynchronous: true
       cache: true
       smooth: true
-      sourceSize.width: Math.max(1280, root.width)
-      sourceSize.height: Math.max(720, root.height)
+      sourceSize.width: Math.min(1920, Math.max(1280, root.width))
+      sourceSize.height: Math.min(1200, Math.max(720, root.height))
       opacity: root.bgShowingA ? 0 : 1
       onStatusChanged: root.checkBackgroundReady()
-      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(240); easing.type: Easing.OutCubic } }
+      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(170); easing.type: Easing.OutCubic } }
     }
 
-    // Theme-tinted atmospheric veil behind the angled battlefield (vanishes in Peek mode)
+    // Theme-tinted atmospheric veil behind the angled playing table (vanishes in Peek mode)
     Rectangle {
       anchors.fill: parent
       opacity: root.isPeek ? 0 : 1
-      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
+      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
       gradient: Gradient {
-        GradientStop { position: 0.00; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.56) }
-        GradientStop { position: 0.35; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.24) }
-        GradientStop { position: 0.72; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.44) }
+        GradientStop { position: 0.00; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.50) }
+        GradientStop { position: 0.38; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.22) }
+        GradientStop { position: 0.74; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.44) }
         GradientStop { position: 1.00; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.84) }
       }
     }
@@ -594,6 +655,7 @@ Item {
     MouseArea {
       anchors.fill: parent
       onClicked: {
+        if (battlefield.casting) return
         if (root.activeModal !== "none") {
           root.activeModal = "none"
           keyCatcher.forceActiveFocus()
@@ -604,29 +666,38 @@ Item {
     }
   }
 
-  // ---- 2. KEYBOARD & WHEEL HANDLER ----
+  // ---- 2. KEYBOARD & ULTRA-RESPONSIVE WHEEL HANDLER ----
   FocusScope {
     id: keyCatcher
     anchors.fill: parent
     focus: root.active && root.activeModal !== "themeCreator"
 
-    // Wheel scrolling anywhere across the Arena or bottom hand steps through the deck
+    Timer {
+      id: wheelResetTimer
+      interval: 120
+      repeat: false
+      onTriggered: wheelHandler.wheelAccum = 0
+    }
+
     WheelHandler {
+      id: wheelHandler
       property real wheelAccum: 0
-      enabled: root.activeModal === "none" || root.activeModal === "peek"
+      enabled: (root.activeModal === "none" || root.activeModal === "peek") && !battlefield.casting
       onWheel: function(event) {
         var delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
         if (delta === 0) return
         wheelAccum += delta
-        if (Math.abs(wheelAccum) >= 60) {
-          root.step(wheelAccum > 0 ? -1 : 1)
-          wheelAccum = 0
+        wheelResetTimer.restart()
+        var steps = Math.trunc(wheelAccum / 36)
+        if (steps !== 0) {
+          root.step(steps > 0 ? -steps : -steps)
+          wheelAccum -= steps * 36
         }
       }
     }
 
     Keys.onPressed: function(event) {
-      if (battlefield.searchHasFocus) return
+      if (battlefield.searchHasFocus || battlefield.casting) return
 
       if (event.key === Qt.Key_Escape) {
         if (root.activeModal !== "none") {
@@ -705,18 +776,18 @@ Item {
       }
     }
 
-    // ---- 3. CENTRAL ANGLED MTG ARENA PLAYING FIELD ----
+    // ---- 3. UNIFIED ANGLED 3D MTG ARENA PLAYING TABLE (Includes Topbar & Bottom Keybar!) ----
     ArenaBattlefield {
       id: battlefield
       anchors.top: parent.top
-      anchors.topMargin: 22
+      anchors.topMargin: 28
       anchors.horizontalCenter: parent.horizontalCenter
-      width: Math.min(parent.width - 40, 1480)
-      height: Math.max(430, parent.height - handStage.height - 52)
+      width: Math.min(parent.width - 72, 1380)
+      height: Math.max(430, parent.height - handStage.height - 46)
       opacity: root.isPeek ? 0 : 1
       visible: opacity > 0.01
       z: 10
-      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
+      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
 
       strings: strings
       selectedTheme: root.selectedTheme
@@ -727,6 +798,8 @@ Item {
       wallpaperIndex: root.selectedWallpaperIndex
       animateCard: root.animateCard
       loading: root.loading
+      isPeek: root.isPeek
+      previewFit: root.previewFit
 
       searchText: root.searchText
       colorFilterHex: root.colorFilterHex
@@ -795,6 +868,14 @@ Item {
       onPeekRequested: root.activeModal = "peek"
       onDeleteRequested: root.activeModal = "deleteConfirm"
       onFocusDeckRequested: keyCatcher.forceActiveFocus()
+      onCastAnimationFinished: {
+        if (Commons.Style.duration(100) === 0) {
+          root.dismissRequested()
+        } else {
+          root.dismissingAfterCast = true
+          postCastDismissTimer.restart()
+        }
+      }
     }
 
     // ---- 4. COMPACT FANNED HAND ALONG THE FOREGROUND ----
@@ -802,15 +883,14 @@ Item {
       id: handStage
       anchors.left: parent.left
       anchors.right: parent.right
-      anchors.bottom: bottomHintBar.top
-      anchors.bottomMargin: 6
-      height: Math.round(root.cardHeight * 0.56) + 22
-      opacity: root.isPeek ? 0 : 1
+      anchors.bottom: parent.bottom
+      anchors.bottomMargin: 8
+      height: Math.round(root.cardHeight * 0.56) + 12
+      opacity: root.isPeek ? 0 : (battlefield.casting ? 0.35 : 1)
       visible: opacity > 0.01
       z: 20
-      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
+      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(140); easing.type: Easing.OutCubic } }
 
-      // Modulo-15 ring buffer of smaller unselected hand cards
       Repeater {
         model: 15
         delegate: MtgThemeCard {
@@ -827,7 +907,6 @@ Item {
           readonly property real signedOffset: slotDeckIndex - root.visualIndex
           readonly property var xform: DeckModel.cardTransform(signedOffset, handStage.width, root.cardWidth)
 
-          // Hide the currently played card from the hand since it is live on the central Arena altar
           visible: inRange && xform.visible && Math.abs(signedOffset) > 0.12
           themeData: inRange ? root.filteredThemes[slotDeckIndex] : null
           deckIndex: inRange ? slotDeckIndex : 0
@@ -876,32 +955,27 @@ Item {
       }
     }
 
-    // ---- 5. BOTTOM KEYBINDING HINT BAR ----
+    // ---- 5. PEEK-ONLY HINT PILL (Only shown when the table is hidden in Peek mode) ----
     Rectangle {
-      id: bottomHintBar
+      visible: root.isPeek
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
-      anchors.bottomMargin: 10
-      height: 24
-      width: Math.min(root.width - 48, hintTxt.implicitWidth + 28)
-      radius: 12
+      anchors.bottomMargin: 16
+      height: 28
+      width: Math.min(root.width - 48, peekHintTxt.implicitWidth + 28)
+      radius: 14
       color: root.chromeHintBg
       border.width: 1
       border.color: root.chromeOutline
       z: 30
 
       PlainText {
-        id: hintTxt
+        id: peekHintTxt
         anchors.centerIn: parent
-        width: parent.width - 20
-        horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight
-        text: root.isPeek
-          ? root.t("peek.hint", "Peek mode · Press Space or Esc to return · V to cycle fit (%1)").arg(root.t("fit." + root.previewFit, root.previewFit))
-          : root.t("deck.hints", "←/→ Browse · ↑/↓ Jump 5 · Enter Cast · Space Peek · W Wallpaper · F Fav · S Sort · R Random · C Color · N Forge · / Search · Esc Close")
+        text: root.t("peek.hint", "Peek mode · Press Space or Esc to return · V to cycle fit (%1)").arg(root.t("fit." + root.previewFit, root.previewFit))
         color: root.chromeMuted
         font.family: Commons.Style.font.family
-        font.pixelSize: 10
+        font.pixelSize: 11
       }
     }
 
@@ -911,8 +985,8 @@ Item {
       visible: root.activeModal === "colorSearch"
       anchors.top: battlefield.top
       anchors.left: battlefield.left
-      anchors.topMargin: 56
-      anchors.leftMargin: Math.round(battlefield.width * battlefield.topInsetFrac)
+      anchors.topMargin: 86
+      anchors.leftMargin: 84
       z: 300
       strings: strings
       activeHex: root.colorFilterHex
