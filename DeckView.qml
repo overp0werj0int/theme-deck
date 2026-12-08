@@ -61,7 +61,7 @@ Item {
     return selectedTheme.preview || ""
   }
 
-  // ---- Live Theme-Synced Chrome Palette (morphs smoothly as you browse cards) ----
+  // ---- Live Theme-Synced Arena & Chrome Palette ----
   readonly property bool focusedIsLight: !!(selectedTheme && selectedTheme.mode === "light")
 
   property color focusedBg: (selectedTheme && selectedTheme.colors && selectedTheme.colors.background)
@@ -79,19 +79,19 @@ Item {
   property color focusedGreen: (selectedTheme && selectedTheme.colors && selectedTheme.colors.green)
     ? selectedTheme.colors.green : "#69d494"
 
-  Behavior on focusedBg      { ColorAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
-  Behavior on focusedSurface { ColorAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
-  Behavior on focusedFg      { ColorAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
-  Behavior on focusedAccent  { ColorAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
-  Behavior on focusedRed     { ColorAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
-  Behavior on focusedYellow  { ColorAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
-  Behavior on focusedGreen   { ColorAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
+  Behavior on focusedBg      { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
+  Behavior on focusedSurface { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
+  Behavior on focusedFg      { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
+  Behavior on focusedAccent  { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
+  Behavior on focusedRed     { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
+  Behavior on focusedYellow  { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
+  Behavior on focusedGreen   { ColorAnimation { duration: Commons.Style.duration(220); easing.type: Easing.OutCubic } }
 
   readonly property color chromeBg: Qt.rgba(focusedBg.r, focusedBg.g, focusedBg.b, focusedIsLight ? 0.92 : 0.88)
   readonly property color chromeModalBg: Qt.rgba(focusedBg.r, focusedBg.g, focusedBg.b, 0.96)
   readonly property color chromeHintBg: Qt.rgba(focusedBg.r, focusedBg.g, focusedBg.b, focusedIsLight ? 0.88 : 0.82)
   readonly property color chromeSurface: Qt.rgba(focusedSurface.r, focusedSurface.g, focusedSurface.b, focusedIsLight ? 0.92 : 0.82)
-  readonly property color chromeOutline: Qt.rgba(focusedAccent.r, focusedAccent.g, focusedAccent.b, focusedIsLight ? 0.58 : 0.50)
+  readonly property color chromeOutline: Qt.rgba(focusedAccent.r, focusedAccent.g, focusedAccent.b, focusedIsLight ? 0.58 : 0.52)
   readonly property color chromeSubtleBorder: Qt.rgba(focusedFg.r, focusedFg.g, focusedFg.b, focusedIsLight ? 0.22 : 0.18)
   readonly property color chromeFg: focusedFg
   readonly property color chromeMuted: Qt.rgba(focusedFg.r, focusedFg.g, focusedFg.b, 0.72)
@@ -100,7 +100,7 @@ Item {
   readonly property color chromeAccentInk: DeckModel.hexToHsl(focusedAccent.toString()).l > 0.55 ? "#12141a" : "#ffffff"
 
   readonly property bool isPeek: activeModal === "peek"
-  readonly property int cardHeight: Math.round(Math.max(320, Math.min(436, root.height * 0.44)))
+  readonly property int cardHeight: Math.round(Math.max(310, Math.min(400, root.height * 0.44)))
   readonly property int cardWidth: Math.round(cardHeight / 1.397)
 
   // Double-buffered fullscreen background preview (zero flicker, race-free)
@@ -169,7 +169,7 @@ Item {
 
   function prepareClose() {
     activeModal = "none"
-    searchInput.focus = false
+    battlefield.blurSearch()
   }
 
   // ---- Navigation & Deck Actions ----
@@ -578,16 +578,16 @@ Item {
       Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(240); easing.type: Easing.OutCubic } }
     }
 
-    // Theme-tinted gradient scrim (vanishes in Peek mode)
+    // Theme-tinted atmospheric veil behind the angled battlefield (vanishes in Peek mode)
     Rectangle {
       anchors.fill: parent
       opacity: root.isPeek ? 0 : 1
       Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
       gradient: Gradient {
-        GradientStop { position: 0.00; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.70) }
-        GradientStop { position: 0.28; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.24) }
-        GradientStop { position: 0.58; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.40) }
-        GradientStop { position: 1.00; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.86) }
+        GradientStop { position: 0.00; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.56) }
+        GradientStop { position: 0.35; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.24) }
+        GradientStop { position: 0.72; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.44) }
+        GradientStop { position: 1.00; color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.84) }
       }
     }
 
@@ -604,28 +604,29 @@ Item {
     }
   }
 
-  // ---- 2. KEYBOARD HANDLER ----
+  // ---- 2. KEYBOARD & WHEEL HANDLER ----
   FocusScope {
     id: keyCatcher
     anchors.fill: parent
     focus: root.active && root.activeModal !== "themeCreator"
 
-    Keys.onPressed: function(event) {
-      if (searchInput.activeFocus) {
-        if (event.key === Qt.Key_Escape) {
-          if (root.searchText) {
-            root.searchText = ""
-            root.rebuildDeck()
-          } else {
-            keyCatcher.forceActiveFocus()
-          }
-          event.accepted = true
-        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Down) {
-          keyCatcher.forceActiveFocus()
-          event.accepted = true
+    // Wheel scrolling anywhere across the Arena or bottom hand steps through the deck
+    WheelHandler {
+      property real wheelAccum: 0
+      enabled: root.activeModal === "none" || root.activeModal === "peek"
+      onWheel: function(event) {
+        var delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
+        if (delta === 0) return
+        wheelAccum += delta
+        if (Math.abs(wheelAccum) >= 60) {
+          root.step(wheelAccum > 0 ? -1 : 1)
+          wheelAccum = 0
         }
-        return
       }
+    }
+
+    Keys.onPressed: function(event) {
+      if (battlefield.searchHasFocus) return
 
       if (event.key === Qt.Key_Escape) {
         if (root.activeModal !== "none") {
@@ -699,685 +700,117 @@ Item {
       } else if (event.key === Qt.Key_Tab) {
         root.cycleSourceTab(); event.accepted = true
       } else if (event.key === Qt.Key_Slash) {
-        searchInput.forceActiveFocus()
-        searchInput.selectAll()
+        battlefield.focusSearch()
         event.accepted = true
       }
     }
 
-    // ---- 3. TOP FLOATING CHROME + SPECTRUM RIBBON ----
-    Column {
-      id: topChrome
+    // ---- 3. CENTRAL ANGLED MTG ARENA PLAYING FIELD ----
+    ArenaBattlefield {
+      id: battlefield
       anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.topMargin: 16
-      anchors.leftMargin: 24
-      anchors.rightMargin: 24
-      spacing: 10
+      anchors.topMargin: 22
+      anchors.horizontalCenter: parent.horizontalCenter
+      width: Math.min(parent.width - 40, 1480)
+      height: Math.max(430, parent.height - handStage.height - 52)
       opacity: root.isPeek ? 0 : 1
       visible: opacity > 0.01
-      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(160); easing.type: Easing.OutCubic } }
+      z: 10
+      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
 
-      Rectangle {
-        id: headerBar
-        width: parent.width
-        height: 48
-        radius: 12
-        color: root.chromeBg
-        border.width: 1
-        border.color: root.chromeOutline
+      strings: strings
+      selectedTheme: root.selectedTheme
+      filteredThemes: root.filteredThemes
+      selectedIndex: root.selectedIndex
+      currentThemeSlug: root.currentThemeSlug
+      isFavourite: !!(root.selectedTheme && root.isFavouriteSlug(root.selectedTheme.slug))
+      wallpaperIndex: root.selectedWallpaperIndex
+      animateCard: root.animateCard
+      loading: root.loading
 
-        MouseArea { anchors.fill: parent }
+      searchText: root.searchText
+      colorFilterHex: root.colorFilterHex
+      sourceTab: root.sourceTab
+      modeFilter: root.modeFilter
+      sortMode: root.sortMode
+      activeModal: root.activeModal
 
-        Row {
-          id: leftGroup
-          anchors.left: parent.left
-          anchors.leftMargin: 12
-          anchors.verticalCenter: parent.verticalCenter
-          spacing: 10
+      focusedBg: root.focusedBg
+      focusedSurface: root.focusedSurface
+      focusedFg: root.focusedFg
+      focusedAccent: root.focusedAccent
+      focusedRed: root.focusedRed
+      focusedYellow: root.focusedYellow
+      focusedGreen: root.focusedGreen
+      focusedIsLight: root.focusedIsLight
+      chromeBg: root.chromeBg
+      chromeSurface: root.chromeSurface
+      chromeOutline: root.chromeOutline
+      chromeSubtleBorder: root.chromeSubtleBorder
+      chromeFg: root.chromeFg
+      chromeMuted: root.chromeMuted
+      chromePlaceholder: root.chromePlaceholder
+      chromeAccentFill: root.chromeAccentFill
+      chromeAccentInk: root.chromeAccentInk
 
-          Row {
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 7
-
-            PlainText {
-              anchors.verticalCenter: parent.verticalCenter
-              text: "\u{F0638}"
-              color: root.focusedAccent
-              font.family: Commons.Style.font.family
-              font.pixelSize: 17
-            }
-
-            PlainText {
-              anchors.verticalCenter: parent.verticalCenter
-              text: root.t("app.title", "Theme Deck")
-              color: root.chromeFg
-              font.family: "Noto Serif"
-              font.pixelSize: 14
-              font.bold: true
-            }
-
-            Rectangle {
-              anchors.verticalCenter: parent.verticalCenter
-              height: 19
-              width: deckCountTxt.implicitWidth + 10
-              radius: 9.5
-              color: root.chromeSurface
-              border.width: 1
-              border.color: root.chromeSubtleBorder
-
-              PlainText {
-                id: deckCountTxt
-                anchors.centerIn: parent
-                text: String(root.filteredThemes.length)
-                color: root.chromeMuted
-                font.family: Commons.Style.font.family
-                font.pixelSize: 10
-              }
-            }
-          }
-
-          Rectangle {
-            width: Math.min(230, Math.max(150, root.width * 0.15))
-            height: 30
-            radius: 8
-            anchors.verticalCenter: parent.verticalCenter
-            color: root.chromeSurface
-            border.width: 1
-            border.color: searchInput.activeFocus ? root.focusedAccent : root.chromeSubtleBorder
-
-            PlainText {
-              id: searchIcon
-              anchors.left: parent.left
-              anchors.leftMargin: 8
-              anchors.verticalCenter: parent.verticalCenter
-              text: "\u{F0349}"
-              color: root.chromeMuted
-              font.family: Commons.Style.font.family
-              font.pixelSize: 12
-            }
-
-            PlainText {
-              anchors.left: searchIcon.right
-              anchors.leftMargin: 6
-              anchors.right: parent.right
-              anchors.rightMargin: 8
-              anchors.verticalCenter: parent.verticalCenter
-              visible: !searchInput.text
-              text: root.t("search.placeholder", "Search themes, mana, hex…")
-              color: root.chromePlaceholder
-              font.family: Commons.Style.font.family
-              font.pixelSize: 11
-              elide: Text.ElideRight
-            }
-
-            TextInput {
-              id: searchInput
-              anchors.left: searchIcon.right
-              anchors.leftMargin: 6
-              anchors.right: clearSearchBtn.visible ? clearSearchBtn.left : parent.right
-              anchors.rightMargin: 6
-              anchors.top: parent.top
-              anchors.bottom: parent.bottom
-              verticalAlignment: TextInput.AlignVCenter
-              text: root.searchText
-              color: root.chromeFg
-              font.family: Commons.Style.font.family
-              font.pixelSize: 12
-              maximumLength: 64
-              selectByMouse: true
-              onTextEdited: {
-                root.searchText = text
-                root.rebuildDeck()
-              }
-            }
-
-            PlainText {
-              id: clearSearchBtn
-              visible: root.searchText.length > 0
-              anchors.right: parent.right
-              anchors.rightMargin: 8
-              anchors.verticalCenter: parent.verticalCenter
-              text: "✕"
-              color: root.chromeMuted
-              font.family: Commons.Style.font.family
-              font.pixelSize: 10
-              MouseArea {
-                anchors.fill: parent
-                anchors.margins: -4
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                  root.searchText = ""
-                  root.rebuildDeck()
-                  keyCatcher.forceActiveFocus()
-                }
-              }
-            }
-          }
-
-          Rectangle {
-            id: colorSearchBtn
-            height: 30
-            width: colorBtnRow.implicitWidth + 16
-            radius: 8
-            anchors.verticalCenter: parent.verticalCenter
-            color: (root.colorFilterHex || root.activeModal === "colorSearch")
-              ? root.chromeAccentFill
-              : root.chromeSurface
-            border.width: 1
-            border.color: (root.colorFilterHex || root.activeModal === "colorSearch")
-              ? root.focusedAccent : root.chromeSubtleBorder
-
-            Row {
-              id: colorBtnRow
-              anchors.centerIn: parent
-              spacing: 6
-
-              Rectangle {
-                visible: root.colorFilterHex.length > 0
-                width: 11
-                height: 11
-                radius: 5.5
-                anchors.verticalCenter: parent.verticalCenter
-                color: root.colorFilterHex || root.focusedAccent
-                border.width: 1
-                border.color: root.chromeFg
-              }
-
-              PlainText {
-                visible: root.colorFilterHex.length === 0
-                anchors.verticalCenter: parent.verticalCenter
-                text: "\u{F03D8}"
-                color: root.focusedAccent
-                font.family: Commons.Style.font.family
-                font.pixelSize: 13
-              }
-
-              PlainText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.colorFilterHex ? root.colorFilterHex.toUpperCase() : root.t("action.colorSearch", "Color")
-                color: root.chromeFg
-                font.family: Commons.Style.font.family
-                font.pixelSize: 11
-              }
-            }
-
-            MouseArea {
-              anchors.fill: parent
-              cursorShape: Qt.PointingHandCursor
-              onClicked: root.activeModal = (root.activeModal === "colorSearch" ? "none" : "colorSearch")
-            }
-          }
-        }
-
-        Row {
-          anchors.centerIn: parent
-          spacing: 4
-          visible: root.width >= 1020
-
-          Repeater {
-            model: [
-              { id: "all",        lbl: root.t("tab.all", "All") },
-              { id: "builtin",    lbl: root.t("tab.builtin", "Built-In") },
-              { id: "user",       lbl: root.t("tab.user", "User") },
-              { id: "favourites", lbl: "★ " + root.t("tab.favourites", "Favourites") }
-            ]
-            delegate: Rectangle {
-              required property var modelData
-              readonly property bool sel: root.sourceTab === modelData.id
-              height: 30
-              width: tabTxt.implicitWidth + 18
-              radius: 8
-              color: sel ? root.chromeAccentFill : "transparent"
-              border.width: sel ? 1 : 0
-              border.color: root.focusedAccent
-
-              PlainText {
-                id: tabTxt
-                anchors.centerIn: parent
-                text: modelData.lbl
-                color: sel ? root.chromeFg : root.chromeMuted
-                font.family: Commons.Style.font.family
-                font.pixelSize: 12
-                font.bold: sel
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                  root.setSourceTab(modelData.id)
-                  keyCatcher.forceActiveFocus()
-                }
-              }
-            }
-          }
-        }
-
-        Row {
-          anchors.right: parent.right
-          anchors.rightMargin: 12
-          anchors.verticalCenter: parent.verticalCenter
-          spacing: 6
-
-          Rectangle {
-            height: 30
-            width: modeRow.implicitWidth + 6
-            radius: 8
-            color: root.chromeSurface
-            border.width: 1
-            border.color: root.chromeSubtleBorder
-
-            Row {
-              id: modeRow
-              anchors.centerIn: parent
-              spacing: 2
-
-              Repeater {
-                model: [
-                  { id: "all",   lbl: root.t("mode.all", "All") },
-                  { id: "dark",  lbl: "\u{F0594}" },
-                  { id: "light", lbl: "\u{F0599}" }
-                ]
-                delegate: Rectangle {
-                  required property var modelData
-                  readonly property bool sel: root.modeFilter === modelData.id
-                  height: 24
-                  width: Math.max(26, modeLbl.implicitWidth + 12)
-                  radius: 6
-                  color: sel ? root.chromeAccentFill : "transparent"
-                  border.width: sel ? 1 : 0
-                  border.color: root.focusedAccent
-
-                  PlainText {
-                    id: modeLbl
-                    anchors.centerIn: parent
-                    text: modelData.lbl
-                    color: sel ? root.chromeFg : root.chromeMuted
-                    font.family: Commons.Style.font.family
-                    font.pixelSize: 11
-                  }
-
-                  MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                      root.setModeFilter(modelData.id)
-                      keyCatcher.forceActiveFocus()
-                    }
-                  }
-                }
-              }
-            }
-          }
-
-          Rectangle {
-            height: 30
-            width: sortRow.implicitWidth + 16
-            radius: 8
-            color: root.chromeSurface
-            border.width: 1
-            border.color: root.chromeSubtleBorder
-
-            Row {
-              id: sortRow
-              anchors.centerIn: parent
-              spacing: 5
-
-              PlainText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "\u{F04BA}"
-                color: root.chromeMuted
-                font.family: Commons.Style.font.family
-                font.pixelSize: 12
-              }
-
-              PlainText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.t("sort." + root.sortMode, root.sortMode)
-                color: root.chromeFg
-                font.family: Commons.Style.font.family
-                font.pixelSize: 11
-              }
-            }
-
-            MouseArea {
-              anchors.fill: parent
-              cursorShape: Qt.PointingHandCursor
-              onClicked: {
-                root.cycleSortMode()
-                keyCatcher.forceActiveFocus()
-              }
-            }
-          }
-
-          Rectangle {
-            width: 30
-            height: 30
-            radius: 8
-            color: root.chromeSurface
-            border.width: 1
-            border.color: root.chromeSubtleBorder
-
-            PlainText {
-              anchors.centerIn: parent
-              text: "\u{F049F}"
-              color: root.chromeFg
-              font.family: Commons.Style.font.family
-              font.pixelSize: 13
-            }
-
-            MouseArea {
-              anchors.fill: parent
-              cursorShape: Qt.PointingHandCursor
-              onClicked: {
-                root.jumpRandom()
-                keyCatcher.forceActiveFocus()
-              }
-            }
-          }
-
-          Rectangle {
-            height: 30
-            width: forgeRow.implicitWidth + 14
-            radius: 8
-            color: root.chromeAccentFill
-            border.width: 1
-            border.color: root.focusedAccent
-
-            Row {
-              id: forgeRow
-              anchors.centerIn: parent
-              spacing: 4
-
-              PlainText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "\u{F0415}"
-                color: root.chromeFg
-                font.family: Commons.Style.font.family
-                font.pixelSize: 12
-              }
-              PlainText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.t("action.newTheme", "Forge")
-                color: root.chromeFg
-                font.family: Commons.Style.font.family
-                font.pixelSize: 11
-                font.bold: true
-              }
-            }
-
-            MouseArea {
-              anchors.fill: parent
-              cursorShape: Qt.PointingHandCursor
-              onClicked: {
-                root.activeModal = "themeCreator"
-                themeCreatorModal.resetForm()
-              }
-            }
-          }
-
-          Rectangle {
-            width: 30
-            height: 30
-            radius: 8
-            color: root.chromeSurface
-            border.width: 1
-            border.color: root.chromeSubtleBorder
-
-            PlainText {
-              anchors.centerIn: parent
-              text: "✕"
-              color: root.chromeFg
-              font.family: Commons.Style.font.family
-              font.pixelSize: 11
-            }
-
-            MouseArea {
-              anchors.fill: parent
-              cursorShape: Qt.PointingHandCursor
-              onClicked: root.dismissRequested()
-            }
-          }
-        }
+      onSearchEdited: function(text) {
+        root.searchText = text
+        root.rebuildDeck()
       }
-
-      SpectrumRibbon {
-        width: parent.width
-        deck: root.filteredThemes
-        selectedIndex: root.selectedIndex
-        borderColor: root.chromeOutline
-        needleFill: root.chromeFg
-        needleBorder: root.focusedBg
-        onJumpRequested: function(pos) {
-          root.jumpSpectrum(pos)
-          keyCatcher.forceActiveFocus()
-        }
+      onSearchCleared: {
+        root.searchText = ""
+        root.rebuildDeck()
+        keyCatcher.forceActiveFocus()
       }
+      onSearchSubmitted: keyCatcher.forceActiveFocus()
+      onColorSearchToggled: root.activeModal = (root.activeModal === "colorSearch" ? "none" : "colorSearch")
+      onSourceTabSelected: function(tab) {
+        root.setSourceTab(tab)
+        keyCatcher.forceActiveFocus()
+      }
+      onModeFilterSelected: function(mode) {
+        root.setModeFilter(mode)
+        keyCatcher.forceActiveFocus()
+      }
+      onSortCycled: {
+        root.cycleSortMode()
+        keyCatcher.forceActiveFocus()
+      }
+      onRandomRequested: {
+        root.jumpRandom()
+        keyCatcher.forceActiveFocus()
+      }
+      onForgeRequested: {
+        root.activeModal = "themeCreator"
+        themeCreatorModal.resetForm()
+      }
+      onDismissRequested: root.dismissRequested()
+      onSpectrumJumpRequested: function(pos) {
+        root.jumpSpectrum(pos)
+        keyCatcher.forceActiveFocus()
+      }
+      onFavouriteToggled: root.toggleFavourite()
+      onApplyRequested: root.applySelectedTheme()
+      onWallpaperCycled: function(delta) { root.cycleCardWallpaper(delta) }
+      onPeekRequested: root.activeModal = "peek"
+      onDeleteRequested: root.activeModal = "deleteConfirm"
+      onFocusDeckRequested: keyCatcher.forceActiveFocus()
     }
 
-    // ---- 4. FLOATING MIDDLE ACTION BAR ABOVE CENTER CARD ----
-    Rectangle {
-      id: actionBar
-      visible: !root.isPeek && root.selectedTheme !== null
-      anchors.horizontalCenter: parent.horizontalCenter
-      anchors.bottom: deckStage.top
-      anchors.bottomMargin: 18
-      height: 36
-      width: actionRow.implicitWidth + 16
-      radius: 18
-      color: root.chromeBg
-      border.width: 1
-      border.color: root.chromeOutline
-
-      MouseArea { anchors.fill: parent }
-
-      Row {
-        id: actionRow
-        anchors.centerIn: parent
-        spacing: 6
-
-        Rectangle {
-          height: 26
-          width: 30
-          radius: 13
-          readonly property bool fav: root.selectedTheme ? root.isFavouriteSlug(root.selectedTheme.slug) : false
-          color: fav
-            ? Qt.rgba(root.focusedYellow.r, root.focusedYellow.g, root.focusedYellow.b, 0.24)
-            : root.chromeSurface
-          border.width: 1
-          border.color: fav ? root.focusedYellow : root.chromeSubtleBorder
-
-          PlainText {
-            anchors.centerIn: parent
-            text: parent.fav ? "★" : "☆"
-            color: parent.fav ? root.focusedYellow : root.chromeFg
-            font.family: "Noto Serif"
-            font.pixelSize: 13
-          }
-
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.toggleFavourite()
-          }
-        }
-
-        Rectangle {
-          height: 26
-          width: castTxt.implicitWidth + 24
-          radius: 13
-          readonly property bool isCurrent: root.selectedTheme && root.selectedTheme.slug === root.currentThemeSlug
-          color: isCurrent
-            ? Qt.rgba(root.focusedGreen.r, root.focusedGreen.g, root.focusedGreen.b, 0.26)
-            : root.focusedAccent
-          border.width: 1
-          border.color: isCurrent ? root.focusedGreen : Qt.lighter(root.focusedAccent, 1.2)
-
-          PlainText {
-            id: castTxt
-            anchors.centerIn: parent
-            text: parent.isCurrent
-              ? ("✓ " + root.t("action.applied", "Active"))
-              : ("\u{F0068} " + root.t("action.apply", "Cast Theme"))
-            color: parent.isCurrent ? root.chromeFg : root.chromeAccentInk
-            font.family: "Noto Serif"
-            font.pixelSize: 12
-            font.bold: true
-          }
-
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.applySelectedTheme()
-          }
-        }
-
-        Rectangle {
-          visible: root.selectedTheme && root.selectedTheme.wallpapers && root.selectedTheme.wallpapers.length > 1
-          height: 26
-          width: wpRow.implicitWidth + 12
-          radius: 13
-          color: root.chromeSurface
-          border.width: 1
-          border.color: root.chromeSubtleBorder
-
-          Row {
-            id: wpRow
-            anchors.centerIn: parent
-            spacing: 6
-
-            PlainText {
-              text: "‹"
-              color: root.chromeFg
-              font.family: Commons.Style.font.family
-              font.pixelSize: 14
-              MouseArea {
-                anchors.fill: parent
-                anchors.margins: -4
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.cycleCardWallpaper(-1)
-              }
-            }
-
-            PlainText {
-              anchors.verticalCenter: parent.verticalCenter
-              text: "\u{F02E9} " + (root.selectedWallpaperIndex + 1) + "/" + (root.selectedTheme && root.selectedTheme.wallpapers ? root.selectedTheme.wallpapers.length : 1)
-              color: root.chromeFg
-              font.family: Commons.Style.font.family
-              font.pixelSize: 10
-            }
-
-            PlainText {
-              text: "›"
-              color: root.chromeFg
-              font.family: Commons.Style.font.family
-              font.pixelSize: 14
-              MouseArea {
-                anchors.fill: parent
-                anchors.margins: -4
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.cycleCardWallpaper(1)
-              }
-            }
-          }
-        }
-
-        Rectangle {
-          height: 26
-          width: 30
-          radius: 13
-          color: root.chromeSurface
-          border.width: 1
-          border.color: root.chromeSubtleBorder
-
-          PlainText {
-            anchors.centerIn: parent
-            text: "\u{F0208}"
-            color: root.chromeFg
-            font.family: Commons.Style.font.family
-            font.pixelSize: 12
-          }
-
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.activeModal = "peek"
-          }
-        }
-
-        Rectangle {
-          visible: !!(root.selectedTheme && root.selectedTheme.deletable)
-          height: 26
-          width: 30
-          radius: 13
-          color: Qt.rgba(root.focusedRed.r, root.focusedRed.g, root.focusedRed.b, 0.22)
-          border.width: 1
-          border.color: root.focusedRed
-
-          PlainText {
-            anchors.centerIn: parent
-            text: "\u{F01B4}"
-            color: root.focusedRed
-            font.family: Commons.Style.font.family
-            font.pixelSize: 12
-          }
-
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.activeModal = "deleteConfirm"
-          }
-        }
-      }
-    }
-
-    // ---- 5. TIERED 3D COVERFLOW MTG CARD DECK ----
+    // ---- 4. COMPACT FANNED HAND ALONG THE FOREGROUND ----
     Item {
-      id: deckStage
+      id: handStage
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: bottomHintBar.top
-      anchors.bottomMargin: 12
-      height: root.cardHeight + 60
+      anchors.bottomMargin: 6
+      height: Math.round(root.cardHeight * 0.56) + 22
       opacity: root.isPeek ? 0 : 1
       visible: opacity > 0.01
+      z: 20
       Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
 
-      WheelHandler {
-        property real wheelAccum: 0
-        onWheel: function(event) {
-          var delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
-          if (delta === 0) return
-          wheelAccum += delta
-          if (Math.abs(wheelAccum) >= 60) {
-            root.step(wheelAccum > 0 ? -1 : 1)
-            wheelAccum = 0
-          }
-        }
-      }
-
-      Rectangle {
-        visible: root.filteredThemes.length === 0
-        anchors.centerIn: parent
-        width: emptyTxt.implicitWidth + 44
-        height: 52
-        radius: 12
-        color: root.chromeBg
-        border.width: 1
-        border.color: root.chromeOutline
-
-        PlainText {
-          id: emptyTxt
-          anchors.centerIn: parent
-          text: root.loading ? root.t("deck.loading", "Shuffling theme deck…") : root.t("deck.empty", "No theme cards match this filter.")
-          color: root.chromeFg
-          font.family: "Noto Serif"
-          font.pixelSize: 14
-        }
-      }
-
+      // Modulo-15 ring buffer of smaller unselected hand cards
       Repeater {
         model: 15
         delegate: MtgThemeCard {
@@ -1392,23 +825,25 @@ Item {
           }
           readonly property bool inRange: slotDeckIndex >= 0 && slotDeckIndex < root.filteredThemes.length
           readonly property real signedOffset: slotDeckIndex - root.visualIndex
-          readonly property var xform: DeckModel.cardTransform(signedOffset, deckStage.width, root.cardWidth)
+          readonly property var xform: DeckModel.cardTransform(signedOffset, handStage.width, root.cardWidth)
 
-          visible: inRange && xform.visible
+          // Hide the currently played card from the hand since it is live on the central Arena altar
+          visible: inRange && xform.visible && Math.abs(signedOffset) > 0.12
           themeData: inRange ? root.filteredThemes[slotDeckIndex] : null
           deckIndex: inRange ? slotDeckIndex : 0
           deckCount: Math.max(1, root.filteredThemes.length)
-          isCentered: inRange && slotDeckIndex === root.selectedIndex
+          isCentered: false
           isActiveTheme: !!(themeData && themeData.slug === root.currentThemeSlug)
           isFavourite: !!(themeData && root.isFavouriteSlug(themeData.slug))
           wallpaperIndex: (themeData && typeof root.wallpaperIndices[themeData.slug] === "number")
             ? root.wallpaperIndices[themeData.slug] : 0
-          animateBob: root.animateCard
+          animateBob: false
 
           width: root.cardWidth
           height: root.cardHeight
-          x: Math.round((deckStage.width - width) / 2 + xform.x)
-          y: Math.round(28 + xform.y)
+          transformOrigin: Item.Top
+          x: Math.round((handStage.width - width) / 2 + xform.x)
+          y: Math.round(4 + xform.y)
           scale: xform.scale
           opacity: xform.opacity
           z: xform.z
@@ -1422,7 +857,7 @@ Item {
             },
             Rotation {
               origin.x: slotCard.width / 2
-              origin.y: slotCard.height * 0.85
+              origin.y: slotCard.height * 0.9
               axis { x: 0; y: 0; z: 1 }
               angle: slotCard.xform.rotZ
             }
@@ -1430,12 +865,8 @@ Item {
 
           onCardClicked: {
             if (!inRange) return
-            if (slotDeckIndex === root.selectedIndex) {
-              root.applySelectedTheme()
-            } else {
-              root.jumpTo(slotDeckIndex)
-              keyCatcher.forceActiveFocus()
-            }
+            root.jumpTo(slotDeckIndex)
+            keyCatcher.forceActiveFocus()
           }
 
           onFavouriteToggled: {
@@ -1445,18 +876,19 @@ Item {
       }
     }
 
-    // ---- 6. BOTTOM KEYBINDING HINT BAR ----
+    // ---- 5. BOTTOM KEYBINDING HINT BAR ----
     Rectangle {
       id: bottomHintBar
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
-      anchors.bottomMargin: 12
-      height: 26
+      anchors.bottomMargin: 10
+      height: 24
       width: Math.min(root.width - 48, hintTxt.implicitWidth + 28)
-      radius: 13
+      radius: 12
       color: root.chromeHintBg
       border.width: 1
       border.color: root.chromeOutline
+      z: 30
 
       PlainText {
         id: hintTxt
@@ -1473,14 +905,14 @@ Item {
       }
     }
 
-    // ---- 7. COLOR SEARCH POPOVER ----
+    // ---- 6. COLOR SEARCH POPOVER ----
     ColorSearchPopover {
       id: colorSearchPopover
       visible: root.activeModal === "colorSearch"
-      anchors.top: topChrome.bottom
-      anchors.left: parent.left
-      anchors.topMargin: 8
-      anchors.leftMargin: 24
+      anchors.top: battlefield.top
+      anchors.left: battlefield.left
+      anchors.topMargin: 56
+      anchors.leftMargin: Math.round(battlefield.width * battlefield.topInsetFrac)
       z: 300
       strings: strings
       activeHex: root.colorFilterHex
@@ -1512,7 +944,7 @@ Item {
       }
     }
 
-    // ---- 8. CUSTOM THEME CREATOR MODAL ----
+    // ---- 7. CUSTOM THEME CREATOR MODAL ----
     Rectangle {
       visible: root.activeModal === "themeCreator"
       anchors.fill: parent
@@ -1552,7 +984,7 @@ Item {
       }
     }
 
-    // ---- 9. DELETE FORGED THEME CONFIRMATION DIALOG ----
+    // ---- 8. DELETE FORGED THEME CONFIRMATION DIALOG ----
     Rectangle {
       visible: root.activeModal === "deleteConfirm" && root.selectedTheme !== null
       anchors.fill: parent

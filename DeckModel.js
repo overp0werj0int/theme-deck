@@ -425,42 +425,43 @@ function pickRandomIndex(count, currentIndex) {
   return next
 }
 
-// Tiered 3D Coverflow layout for a card at signed `offset` from center.
-// Center card (offset=0) sits tall and proud; neighbors fan outward in a smooth arc.
+// Compact fanned hand layout along the bottom of the MTG Arena tabletop.
+// Unselected cards sit noticeably smaller in a graceful curved fan; offset=0
+// (the currently played card) is promoted onto the central Arena battlefield.
 function cardTransform(offset, deckWidth, cardWidth) {
   var absOff = Math.abs(offset)
   var sign = offset < 0 ? -1 : (offset > 0 ? 1 : 0)
-  var maxVisible = 6
+  var maxVisible = 7
 
   if (absOff > maxVisible + 0.5) {
     return {
       visible: false,
-      x: sign * deckWidth * 0.65,
-      y: 72,
-      scale: 0.62,
-      rotY: sign * -28,
-      rotZ: sign * 7,
+      x: sign * deckWidth * 0.58,
+      y: 96,
+      scale: 0.36,
+      rotY: sign * -22,
+      rotZ: sign * 12,
       opacity: 0,
       z: 0
     }
   }
 
-  // Spread cards cleanly across available width without colliding into the center card
-  var baseGap = Math.min(cardWidth * 0.78, Math.max(118, (deckWidth - cardWidth) / 9.2))
+  // Tighter spacing sized for compact hand cards (~0.56 -> 0.40 scale) with a center gap for the played card
+  var handCardW = cardWidth * 0.54
+  var baseGap = Math.min(handCardW * 0.72, Math.max(76, (deckWidth * 0.84 - handCardW) / 13.5))
   var x = 0
   if (absOff > 0) {
-    // First neighbor gets generous breathing room around the hero center card; outer cards tighten like a fanned deck
-    var firstStep = cardWidth * 0.96
+    var centerGap = handCardW * 0.82
     var extraSteps = Math.max(0, absOff - 1)
-    var compressed = Math.pow(extraSteps, 0.88) * baseGap * 0.76
-    x = sign * (firstStep * Math.min(1, absOff) + compressed)
+    var spread = Math.pow(extraSteps, 0.92) * baseGap * 0.84
+    x = sign * (centerGap * Math.min(1, absOff) + spread)
   }
 
-  var scale = absOff === 0 ? 1.05 : Math.max(0.66, 0.92 - (absOff - 1) * 0.055)
-  var y = absOff === 0 ? -14 : (14 + Math.pow(absOff, 1.28) * 11)
-  var rotY = sign * -Math.min(26, absOff * 6.5)
-  var rotZ = sign * Math.min(6.5, absOff * 1.45)
-  var opacity = absOff === 0 ? 1.0 : Math.max(0.28, 0.92 - (absOff - 1) * 0.13)
+  var scale = absOff < 0.01 ? 0.58 : Math.max(0.40, 0.56 - (absOff - 1) * 0.026)
+  var y = absOff < 0.01 ? 8 : (6 + Math.pow(absOff, 1.38) * 5.2)
+  var rotY = sign * -Math.min(20, absOff * 3.8)
+  var rotZ = sign * Math.min(10.5, absOff * 1.9)
+  var opacity = absOff < 0.01 ? 0.0 : Math.max(0.38, 0.94 - (absOff - 1) * 0.09)
   var z = Math.round(100 - absOff * 10)
 
   return {
