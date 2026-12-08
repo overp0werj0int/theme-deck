@@ -322,10 +322,13 @@ Item {
     dealAnim.restart()
   }
 
+  property bool deckBoxWarm: false
+
   function openDeckBoxes(focusSearchField, openColorPopover) {
     if (battlefield.casting) return
     pendingBoxFocusSearch = !!focusSearchField
     pendingBoxColorPopover = !!openColorPopover
+    deckBoxWarm = true
     activeModal = "deckBoxes"
     if (deckBoxLoader.item) syncDeckBoxOverlay(deckBoxLoader.item)
   }
@@ -372,6 +375,7 @@ Item {
   function prepareClose() {
     dismissingAfterCast = false
     activeModal = "none"
+    deckBoxWarm = false
     pendingInitialDeal = false
     pendingBoxFocusSearch = false
     pendingBoxColorPopover = false
@@ -1169,7 +1173,8 @@ Item {
       id: deckBoxLoader
       anchors.fill: parent
       asynchronous: true
-      active: root.activeModal === "deckBoxes"
+      active: root.active && (root.activeModal === "deckBoxes" || root.deckBoxWarm)
+      visible: root.activeModal === "deckBoxes"
       z: 280
       onLoaded: root.syncDeckBoxOverlay(item)
       sourceComponent: DeckBoxOverlay {
@@ -1179,6 +1184,11 @@ Item {
         favourites: root.favourites
         currentThemeSlug: root.currentThemeSlug
         activeSourceTab: root.sourceTab
+        draftSearchText: root.searchText
+        draftColorHex: root.colorFilterHex
+        draftColorTolerance: root.colorTolerance
+        draftModeFilter: root.modeFilter
+        draftSortMode: root.sortMode
         focusedAccent: root.focusedAccent
 
         onBoxSelected: function(tabId, search, colorHex, colorTol, mode, sort) {

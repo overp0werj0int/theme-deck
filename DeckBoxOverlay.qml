@@ -19,7 +19,8 @@ Item {
   property string draftModeFilter: "all"
   property string draftSortMode: "name_asc"
   property bool colorPopoverOpen: false
-  property real randomBgSeed: Math.random()
+  // Stable per-collection seed so empty-box fallback art stays cached across reopens
+  readonly property real fallbackArtSeed: 0.37
   property color focusedAccent: "#7aa2f7"
 
   // Fixed MTG Arena gilded-obsidian overlay palette (intentionally independent of active theme)
@@ -56,7 +57,6 @@ Item {
     draftModeFilter = mode || "all"
     draftSortMode = sort || "name_asc"
     colorPopoverOpen = false
-    randomBgSeed = Math.random()
   }
 
   function randomFallbackArtPath(salt) {
@@ -70,7 +70,7 @@ Item {
       if (art) candidates.push(art)
     }
     if (candidates.length === 0) return ""
-    var idx = Math.floor((((randomBgSeed + salt) % 1) + 1) % 1 * candidates.length)
+    var idx = Math.floor((((fallbackArtSeed + salt) % 1) + 1) % 1 * candidates.length)
     return candidates[Math.max(0, Math.min(candidates.length - 1, idx))]
   }
 
@@ -563,7 +563,7 @@ Item {
           width: Math.min(286, Math.max(230, Math.round((overlay.width - 180) / 3.4)))
           height: 364
 
-          // Warm luminous glow behind the deck box (like MTG Arena New Decks Unlocked!)
+          // Warm luminous glow behind the deck box
           SoftShadow {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 66
@@ -692,11 +692,13 @@ Item {
                 ctx.closePath()
               }
 
-              // GPU path: bounded 360x180 Image + MultiEffect U-notch mask (avoids full-res 4K Canvas decode)
+              // GPU path: bounded 360x180 Image + synchronous SVG U-notch mask (ready on frame 0, zero flash)
               Loader {
+                id: gpuSleeveLoader
                 anchors.fill: parent
                 active: frontSleeve.useGpuSleeve
                 sourceComponent: Item {
+                  id: gpuSleeveRoot
                   anchors.fill: parent
 
                   Item {
@@ -716,23 +718,25 @@ Item {
                     }
 
                     Image {
+                      id: sleeveImg
                       anchors.fill: parent
                       source: frontSleeve.sleeveArtUrl
                       fillMode: Image.PreserveAspectCrop
                       clip: true
                       asynchronous: true
-                      cache: false
+                      cache: true
                       smooth: true
-                      opacity: 0.46
+                      opacity: status === Image.Ready ? 0.46 : 0.0
                       sourceSize.width: 360
                       sourceSize.height: 180
+                      Behavior on opacity { NumberAnimation { duration: Commons.Style.duration(160); easing.type: Easing.OutCubic } }
                     }
 
                     Rectangle {
                       anchors.fill: parent
                       gradient: Gradient {
                         GradientStop { position: 0.00; color: Qt.rgba(0.055, 0.063, 0.094, 0.22) }
-                        GradientStop { position: 0.55; color: Qt.rgba(deckBoxItem.boxAccent.r, deckBoxItem.boxAccent.g, deckBoxItem.boxAccent.b, 0.26) }
+                        GradientStop { position: 0.55; color: Qt.rgba(deckBoxItem.boxAccent.r, deckBoxItem.boxAccent.g, deckBoxItem.boxAccent.b, sleeveImg.status === Image.Ready ? 0.22 : 0.06) }
                         GradientStop { position: 1.00; color: Qt.rgba(0.031, 0.035, 0.055, 0.88) }
                       }
                     }
@@ -749,24 +753,19 @@ Item {
                     }
                   }
 
-                  Canvas {
+                  Image {
                     id: gpuSleeveMask
                     anchors.fill: parent
-                    antialiasing: true
-                    renderStrategy: Canvas.Cooperative
+                    source: Qt.resolvedUrl("sleeve-mask.svg")
+                    fillMode: Image.Stretch
+                    sourceSize.width: Math.max(20, Math.round(width))
+                    sourceSize.height: Math.max(20, Math.round(height))
+                    asynchronous: false
+                    cache: true
+                    smooth: true
                     layer.enabled: true
                     layer.smooth: true
                     visible: false
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
-                    onPaint: {
-                      var ctx = getContext("2d")
-                      ctx.reset()
-                      ctx.clearRect(0, 0, width, height)
-                      frontSleeve.traceSleevePath(ctx, width, height, 8, 0)
-                      ctx.fillStyle = "#ffffff"
-                      ctx.fill()
-                    }
                   }
 
                   MultiEffect {

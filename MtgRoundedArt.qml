@@ -44,7 +44,7 @@ Item {
       gradient: Gradient {
         GradientStop { position: 0.0; color: (artFrame.colors && artFrame.colors.background) ? artFrame.colors.background : "#161822" }
         GradientStop { position: 0.55; color: (artFrame.colors && artFrame.colors.surface) ? artFrame.colors.surface : "#222638" }
-        GradientStop { position: 1.0; color: (artFrame.colors && artFrame.colors.accent) ? artFrame.colors.accent : "#7aa2f7" }
+        GradientStop { position: 1.0; color: Qt.darker((artFrame.colors && artFrame.colors.surface) ? artFrame.colors.surface : "#222638", 1.18) }
       }
     }
 
