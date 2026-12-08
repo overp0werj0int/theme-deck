@@ -31,7 +31,7 @@ Item {
   property string sourceTab: "all"
   property bool animateCard: true
 
-  // Transient UI state ("none" | "colorSearch" | "themeCreator" | "peek" | "deleteConfirm")
+  // Transient UI state ("none" | "colorSearch" | "deckBoxes" | "peek")
   property string activeModal: "none"
   property string searchText: ""
   property string colorFilterHex: ""
@@ -607,8 +607,6 @@ Item {
   readonly property int maxReplyBytes: 32768
   property string scanBuf: ""
   property string applyBuf: ""
-  property string createBuf: ""
-  property string deleteBuf: ""
 
   function runScan() {
     if (scanProc.running) scanProc.signal(15)
@@ -746,105 +744,10 @@ Item {
     onTriggered: if (applyProc.running) applyProc.signal(9)
   }
 
-  function submitCreateTheme(spec) {
-    if (createProc.running) return
-    createBuf = ""
-    createProc.stdinEnabled = true
-    createProc.command = ["/usr/bin/python3", "-I", "-S", helperScript, "create-theme"]
-    createProc.running = true
-    createProc.write(JSON.stringify(spec))
-    createProc.stdinEnabled = false
-    createKillTimer.restart()
-  }
-
-  Process {
-    id: createProc
-    stdinEnabled: true
-    stdout: SplitParser {
-      splitMarker: ""
-      onRead: function(chunk) {
-        root.createBuf += chunk
-        if (root.createBuf.length > root.maxReplyBytes) { createProc.signal(15); root.createBuf = "" }
-      }
-    }
-    onExited: function(code) {
-      createKillTimer.stop()
-      createProc.stdinEnabled = true
-      var raw = root.createBuf
-      root.createBuf = ""
-      themeCreatorModal.saving = false
-      if (code !== 0 || !raw) {
-        themeCreatorModal.errorMessage = root.t("creator.errorSave", "Could not save theme.")
-        return
-      }
-      try {
-        var res = JSON.parse(raw)
-        if (res.ok && res.slug) {
-          root.activeModal = "none"
-          root.sourceTab = "all"
-          root.modeFilter = "all"
-          root.searchText = ""
-          root.colorFilterHex = ""
-          root.currentThemeSlug = res.slug
-          root.runScan()
-          Qt.callLater(function() { keyCatcher.forceActiveFocus() })
-        } else if (res.error === "exists") {
-          themeCreatorModal.errorMessage = root.t("creator.errorExists", "A theme with this name already exists.")
-        } else {
-          themeCreatorModal.errorMessage = root.t("creator.errorName", "Enter a name with letters or numbers (2-40 chars).")
-        }
-      } catch (e) {
-        themeCreatorModal.errorMessage = root.t("creator.errorSave", "Could not save theme.")
-      }
-    }
-  }
-
-  Timer {
-    id: createKillTimer
-    interval: 15000
-    repeat: false
-    onTriggered: if (createProc.running) createProc.signal(9)
-  }
-
-  function confirmDeleteSelected() {
-    if (!selectedTheme || !selectedTheme.deletable || deleteProc.running) return
-    deleteBuf = ""
-    deleteProc.command = ["/usr/bin/python3", "-I", "-S", helperScript, "delete-theme", selectedTheme.slug]
-    deleteProc.running = true
-    deleteKillTimer.restart()
-  }
-
-  Process {
-    id: deleteProc
-    stdout: SplitParser {
-      splitMarker: ""
-      onRead: function(chunk) {
-        root.deleteBuf += chunk
-        if (root.deleteBuf.length > root.maxReplyBytes) { deleteProc.signal(15); root.deleteBuf = "" }
-      }
-    }
-    onExited: function() {
-      deleteKillTimer.stop()
-      root.deleteBuf = ""
-      root.activeModal = "none"
-      root.runScan()
-      Qt.callLater(function() { keyCatcher.forceActiveFocus() })
-    }
-  }
-
-  Timer {
-    id: deleteKillTimer
-    interval: 10000
-    repeat: false
-    onTriggered: if (deleteProc.running) deleteProc.signal(9)
-  }
-
   Component.onDestruction: {
     if (scanProc.running) scanProc.signal(15)
     if (saveStateProc.running) saveStateProc.signal(15)
     if (applyProc.running) applyProc.signal(15)
-    if (createProc.running) createProc.signal(15)
-    if (deleteProc.running) deleteProc.signal(15)
   }
 
   opacity: dismissingAfterCast ? 0 : 1
@@ -923,7 +826,7 @@ Item {
   FocusScope {
     id: keyCatcher
     anchors.fill: parent
-    focus: root.active && root.activeModal !== "themeCreator"
+    focus: root.active
 
     Timer {
       id: wheelResetTimer
@@ -970,7 +873,7 @@ Item {
         return
       }
 
-      if (root.activeModal === "themeCreator" || root.activeModal === "deckBoxes") return
+      if (root.activeModal === "deckBoxes") return
 
       if (root.activeModal === "peek") {
         if (event.key === Qt.Key_Space || event.key === Qt.Key_P) {
@@ -1020,10 +923,6 @@ Item {
       } else if (event.key === Qt.Key_C) {
         root.openDeckBoxes(false)
         deckBoxOverlay.colorPopoverOpen = true
-        event.accepted = true
-      } else if (event.key === Qt.Key_N) {
-        root.activeModal = "themeCreator"
-        themeCreatorModal.resetForm()
         event.accepted = true
       } else if (event.key === Qt.Key_Tab) {
         root.openDeckBoxes(false)
@@ -1115,10 +1014,6 @@ Item {
         root.jumpRandom()
         keyCatcher.forceActiveFocus()
       }
-      onForgeRequested: {
-        root.activeModal = "themeCreator"
-        themeCreatorModal.resetForm()
-      }
       onDismissRequested: root.dismissRequested()
       onSpectrumJumpRequested: function(pos) {
         root.jumpSpectrum(pos)
@@ -1131,7 +1026,6 @@ Item {
         keyCatcher.forceActiveFocus()
       }
       onPeekRequested: root.activeModal = "peek"
-      onDeleteRequested: root.activeModal = "deleteConfirm"
       onFocusDeckRequested: keyCatcher.forceActiveFocus()
       onDeckStackClicked: root.openDeckBoxes(false)
       onCastAnimationFinished: {
@@ -1417,11 +1311,6 @@ Item {
         root.jumpRandom()
         keyCatcher.forceActiveFocus()
       }
-
-      onForgeRequested: {
-        root.activeModal = "themeCreator"
-        themeCreatorModal.resetForm()
-      }
     }
 
     // ---- 6. COLOR SEARCH POPOVER ----
@@ -1460,155 +1349,6 @@ Item {
       onCloseRequested: {
         root.activeModal = "none"
         keyCatcher.forceActiveFocus()
-      }
-    }
-
-    // ---- 7. CUSTOM THEME CREATOR MODAL ----
-    Rectangle {
-      visible: root.activeModal === "themeCreator"
-      anchors.fill: parent
-      color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.56)
-      z: 400
-
-      MouseArea {
-        anchors.fill: parent
-        onClicked: {
-          root.activeModal = "none"
-          keyCatcher.forceActiveFocus()
-        }
-      }
-
-      ThemeCreatorModal {
-        id: themeCreatorModal
-        anchors.centerIn: parent
-        strings: strings
-        existingThemes: root.allThemes
-        activeWallpaperPath: root.activePreviewPath
-        bgColor: root.chromeModalBg
-        surfaceColor: root.chromeSurface
-        outlineColor: root.chromeOutline
-        subtleBorderColor: root.chromeSubtleBorder
-        fgColor: root.chromeFg
-        mutedColor: root.chromeMuted
-        placeholderColor: root.chromePlaceholder
-        accentColor: root.focusedAccent
-        accentFillColor: root.chromeAccentFill
-        accentInkColor: root.chromeAccentInk
-        urgentColor: root.focusedRed
-        onCreateRequested: function(spec) { root.submitCreateTheme(spec) }
-        onCloseRequested: {
-          root.activeModal = "none"
-          keyCatcher.forceActiveFocus()
-        }
-      }
-    }
-
-    // ---- 8. DELETE FORGED THEME CONFIRMATION DIALOG ----
-    Rectangle {
-      visible: root.activeModal === "deleteConfirm" && root.selectedTheme !== null
-      anchors.fill: parent
-      color: Qt.rgba(root.focusedBg.r, root.focusedBg.g, root.focusedBg.b, 0.56)
-      z: 450
-
-      MouseArea {
-        anchors.fill: parent
-        onClicked: {
-          root.activeModal = "none"
-          keyCatcher.forceActiveFocus()
-        }
-      }
-
-      Rectangle {
-        anchors.centerIn: parent
-        width: 360
-        height: delCol.implicitHeight + 32
-        radius: 14
-        color: root.chromeModalBg
-        border.width: 1
-        border.color: root.focusedRed
-
-        MouseArea { anchors.fill: parent }
-
-        Column {
-          id: delCol
-          anchors.left: parent.left
-          anchors.right: parent.right
-          anchors.top: parent.top
-          anchors.margins: 16
-          spacing: 12
-
-          PlainText {
-            text: root.t("delete.confirmTitle", "Delete forged theme?")
-            color: root.chromeFg
-            font.family: "Noto Serif"
-            font.pixelSize: 15
-            font.bold: true
-          }
-
-          PlainText {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: root.t("delete.confirmBody", "Remove %1 from ~/.config/omarchy/themes/?").arg(root.selectedTheme ? root.selectedTheme.name : "")
-            color: root.chromeMuted
-            font.family: Commons.Style.font.family
-            font.pixelSize: 12
-          }
-
-          Row {
-            anchors.right: parent.right
-            spacing: 8
-
-            Rectangle {
-              height: 30
-              width: delCancelTxt.implicitWidth + 22
-              radius: 7
-              color: root.chromeSurface
-              border.width: 1
-              border.color: root.chromeSubtleBorder
-
-              PlainText {
-                id: delCancelTxt
-                anchors.centerIn: parent
-                text: root.t("action.cancel", "Cancel")
-                color: root.chromeFg
-                font.family: Commons.Style.font.family
-                font.pixelSize: 12
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                  root.activeModal = "none"
-                  keyCatcher.forceActiveFocus()
-                }
-              }
-            }
-
-            Rectangle {
-              height: 30
-              width: delConfirmTxt.implicitWidth + 22
-              radius: 7
-              color: root.focusedRed
-
-              PlainText {
-                id: delConfirmTxt
-                anchors.centerIn: parent
-                text: root.t("action.delete", "Delete")
-                color: DeckModel.hexToHsl(root.focusedRed.toString()).l > 0.55 ? "#12141a" : "#ffffff"
-                font.family: Commons.Style.font.family
-                font.pixelSize: 12
-                font.bold: true
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.confirmDeleteSelected()
-              }
-            }
-          }
-        }
       }
     }
   }

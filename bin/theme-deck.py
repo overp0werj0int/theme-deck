@@ -4,8 +4,6 @@
 Subcommands:
   scan          Scan built-in and user Omarchy themes + persisted plugin state.
   save-state    Persist bounded JSON state atomically (0600) from stdin.
-  create-theme  Create a user theme in ~/.config/omarchy/themes/<slug> from stdin JSON.
-  delete-theme  Delete a plugin-created theme (requires ownership marker) by slug.
   apply         Apply a validated theme slug (and optional wallpaper inside that theme).
 """
 
@@ -25,16 +23,13 @@ MAX_CONFIG_BYTES = 65536
 MAX_STATE_BYTES = 65536
 MAX_THEMES = 256
 MAX_WALLPAPERS_PER_THEME = 32
-MAX_WALLPAPER_COPY_BYTES = 32 * 1024 * 1024
 STATE_DIR_PARTS = (".local", "state", "mtg-theme-switcher")
 STATE_FILENAME = "state.json"
-CREATED_MARKER = ".mtg-theme-deck-created"
 
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 DIR_COMPONENT_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-CREATE_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 TOML_HEX_RE = re.compile(
     r'^\s*([A-Za-z0-9_-]+)\s*=\s*(?:"(#[0-9A-Fa-f]{6})"|\'(#[0-9A-Fa-f]{6})\'|(#[0-9A-Fa-f]{6}))(?:\s*(?:#.*)?$)'
 )
@@ -663,15 +658,6 @@ def scan_theme_dir(base_dir, source_kind, seen_slugs, out_themes, require_owner=
                 except FileNotFoundError:
                     pass
 
-                is_plugin_created = False
-                if source_kind == "user":
-                    try:
-                        mst = os.stat(CREATED_MARKER, dir_fd=theme_fd, follow_symlinks=False)
-                        if stat.S_ISREG(mst.st_mode) and mst.st_uid == os.geteuid():
-                            is_plugin_created = True
-                    except FileNotFoundError:
-                        pass
-
                 mode, colors = normalize_palette(raw_named, explicit_mode, has_light_file)
                 dom_hue, dom_sat, dom_lit, mana = derive_mana_profile(mode, colors)
                 ratio = contrast_ratio(colors["foreground"], colors["background"])
@@ -681,8 +667,7 @@ def scan_theme_dir(base_dir, source_kind, seen_slugs, out_themes, require_owner=
                 out_themes.append({
                     "slug": slug,
                     "name": slug_to_display_name(slug),
-                    "source": "custom" if is_plugin_created else source_kind,
-                    "deletable": is_plugin_created,
+                    "source": source_kind,
                     "mode": mode,
                     "mtime": int(st.st_mtime),
                     "colors": colors,
@@ -748,235 +733,6 @@ def cmd_save_state():
     return 0
 
 
-def build_colors_toml(mode, colors):
-    bg = colors["background"]
-    fg = colors["foreground"]
-    accent = colors["accent"]
-    dark_bg = mix_hex(bg, "#000000", 0.25 if mode == "dark" else 0.08)
-    darker_bg = mix_hex(bg, "#000000", 0.42 if mode == "dark" else 0.14)
-    lighter_bg = mix_hex(bg, fg, 0.12 if mode == "dark" else 0.07)
-    selection = mix_hex(bg, accent, 0.28)
-    muted = mix_hex(bg, fg, 0.42)
-    dark_fg = mix_hex(bg, fg, 0.58)
-    light_fg = mix_hex(fg, "#ffffff" if mode == "dark" else "#000000", 0.12)
-    bright_fg = mix_hex(fg, "#ffffff" if mode == "dark" else "#000000", 0.24)
-
-    def brighten(hx):
-        return mix_hex(hx, "#ffffff" if mode == "dark" else "#000000", 0.18)
-
-    lines = [
-        f'mode = "{mode}"',
-        "",
-        f'accent = "{accent}"',
-        f'selection = "{selection}"',
-        f'muted = "{muted}"',
-        "",
-        f'splash_accent = "{accent}"',
-        f'splash_foreground = "{bright_fg}"',
-        "",
-        f'background = "{bg}"',
-        f'dark_background = "{dark_bg}"',
-        f'darker_background = "{darker_bg}"',
-        f'lighter_background = "{lighter_bg}"',
-        "",
-        f'foreground = "{fg}"',
-        f'dark_foreground = "{dark_fg}"',
-        f'light_foreground = "{light_fg}"',
-        f'bright_foreground = "{bright_fg}"',
-        "",
-        f'red = "{colors["red"]}"',
-        f'yellow = "{colors["yellow"]}"',
-        f'orange = "{mix_hex(colors["red"], colors["yellow"], 0.5)}"',
-        f'green = "{colors["green"]}"',
-        f'cyan = "{colors["cyan"]}"',
-        f'blue = "{colors["blue"]}"',
-        f'magenta = "{colors["magenta"]}"',
-        f'brown = "{mix_hex(colors["red"], colors["background"], 0.45)}"',
-        "",
-        f'bright_red = "{brighten(colors["red"])}"',
-        f'bright_yellow = "{brighten(colors["yellow"])}"',
-        f'bright_green = "{brighten(colors["green"])}"',
-        f'bright_cyan = "{brighten(colors["cyan"])}"',
-        f'bright_blue = "{brighten(colors["blue"])}"',
-        f'bright_magenta = "{brighten(colors["magenta"])}"',
-        "",
-    ]
-    return "\n".join(lines)
-
-
-def copy_validated_wallpaper(src_path, dst_bg_fd):
-    if not src_path or not isinstance(src_path, str):
-        return False
-    low = src_path.lower()
-    ext = os.path.splitext(low)[1]
-    if ext not in IMAGE_EXTS:
-        return False
-    real_src = os.path.realpath(src_path)
-    home_dir = get_home_dir()
-    omarchy_path = get_omarchy_path()
-    allowed_roots = (
-        os.path.realpath(os.path.join(home_dir, ".config", "omarchy", "themes")) + os.sep,
-        os.path.realpath(os.path.join(omarchy_path, "themes")) + os.sep,
-    )
-    if not any(real_src.startswith(root) for root in allowed_roots):
-        return False
-    try:
-        sfd = os.open(real_src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
-    except OSError:
-        return False
-    try:
-        st = os.fstat(sfd)
-        if not stat.S_ISREG(st.st_mode) or st.st_size <= 0 or st.st_size > MAX_WALLPAPER_COPY_BYTES:
-            return False
-        os.set_blocking(sfd, True)
-        dst_name = "1-background" + ext
-        tmp_name = f".bg.{secrets.token_hex(8)}.tmp"
-        dfd = os.open(
-            tmp_name,
-            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
-            0o644,
-            dir_fd=dst_bg_fd,
-        )
-        try:
-            total = 0
-            while True:
-                buf = os.read(sfd, 65536)
-                if not buf:
-                    break
-                total += len(buf)
-                if total > MAX_WALLPAPER_COPY_BYTES:
-                    raise ValueError("wallpaper too large")
-                view = memoryview(buf)
-                while view:
-                    n = os.write(dfd, view)
-                    view = view[n:]
-            os.fsync(dfd)
-            os.rename(tmp_name, dst_name, src_dir_fd=dst_bg_fd, dst_dir_fd=dst_bg_fd)
-            os.fsync(dst_bg_fd)
-            return True
-        except BaseException:
-            try:
-                os.unlink(tmp_name, dir_fd=dst_bg_fd)
-            except OSError:
-                pass
-            return False
-        finally:
-            os.close(dfd)
-    finally:
-        os.close(sfd)
-
-
-def cmd_create_theme():
-    home_dir = get_home_dir()
-    raw = sys.stdin.buffer.read(MAX_STATE_BYTES + 1)
-    if len(raw) > MAX_STATE_BYTES:
-        sys.stderr.write("theme payload too large\n")
-        return 3
-    try:
-        spec = json.loads(raw.decode("utf-8", "strict"))
-    except (UnicodeDecodeError, ValueError):
-        sys.stderr.write("invalid theme json\n")
-        return 2
-    if not isinstance(spec, dict):
-        return 2
-
-    raw_name = str(spec.get("name", "")).strip()
-    slug = re.sub(r"[^a-z0-9]+", "-", raw_name.lower()).strip("-")
-    if not CREATE_SLUG_RE.fullmatch(slug) or len(slug) < 2:
-        sys.stdout.write(json.dumps({"ok": False, "error": "invalid_name"}))
-        return 0
-
-    mode = str(spec.get("mode", "dark")).lower()
-    if mode not in ("dark", "light"):
-        mode = "dark"
-
-    defaults = DEFAULT_LIGHT_COLORS if mode == "light" else DEFAULT_DARK_COLORS
-    in_colors = spec.get("colors") if isinstance(spec.get("colors"), dict) else {}
-    colors = {}
-    for key in ("background", "foreground", "accent", "red", "yellow", "green", "cyan", "blue", "magenta"):
-        val = str(in_colors.get(key, defaults[key])).strip().lower()
-        if not HEX_RE.fullmatch(val):
-            val = defaults[key]
-        colors[key] = val
-
-    themes_fd = open_dir_chain(home_dir, [".config", "omarchy", "themes"], create=True, mode_leaf=0o755, require_owner=True)
-    try:
-        try:
-            os.mkdir(slug, 0o755, dir_fd=themes_fd)
-        except FileExistsError:
-            sys.stdout.write(json.dumps({"ok": False, "error": "exists"}))
-            return 0
-
-        theme_fd = os.open(slug, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=themes_fd)
-        try:
-            toml_bytes = build_colors_toml(mode, colors).encode("utf-8")
-            write_atomic_fd(theme_fd, "colors.toml", toml_bytes, mode=0o644)
-            write_atomic_fd(theme_fd, CREATED_MARKER, b"p0werj0int.mtg-theme-switcher\n", mode=0o644)
-            os.mkdir("backgrounds", 0o755, dir_fd=theme_fd)
-            bg_fd = os.open("backgrounds", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=theme_fd)
-            try:
-                wallpaper_src = spec.get("wallpaperSource", "")
-                if wallpaper_src:
-                    copy_validated_wallpaper(wallpaper_src, bg_fd)
-            finally:
-                os.close(bg_fd)
-        finally:
-            os.close(theme_fd)
-    finally:
-        os.close(themes_fd)
-
-    sys.stdout.write(json.dumps({"ok": True, "slug": slug}))
-    return 0
-
-
-def cmd_delete_theme(slug):
-    if not CREATE_SLUG_RE.fullmatch(slug):
-        sys.stdout.write(json.dumps({"ok": False, "error": "invalid_slug"}))
-        return 0
-    home_dir = get_home_dir()
-    try:
-        themes_fd = open_dir_chain(home_dir, [".config", "omarchy", "themes"], create=False, require_owner=True)
-    except OSError:
-        sys.stdout.write(json.dumps({"ok": False, "error": "not_found"}))
-        return 0
-    try:
-        theme_fd = os.open(slug, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=themes_fd)
-        try:
-            marker = read_bounded_fd(theme_fd, CREATED_MARKER, max_bytes=128)
-            if not marker or b"p0werj0int.mtg-theme-switcher" not in marker:
-                sys.stdout.write(json.dumps({"ok": False, "error": "not_owned"}))
-                return 0
-            # Remove only known regular files we created inside backgrounds/ and theme root
-            try:
-                bg_fd = os.open("backgrounds", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=theme_fd)
-                try:
-                    for entry in os.listdir(bg_fd):
-                        st = os.stat(entry, dir_fd=bg_fd, follow_symlinks=False)
-                        if stat.S_ISREG(st.st_mode):
-                            os.unlink(entry, dir_fd=bg_fd)
-                finally:
-                    os.close(bg_fd)
-                os.rmdir("backgrounds", dir_fd=theme_fd)
-            except OSError:
-                pass
-            for fname in ("colors.toml", CREATED_MARKER):
-                try:
-                    os.unlink(fname, dir_fd=theme_fd)
-                except FileNotFoundError:
-                    pass
-        finally:
-            os.close(theme_fd)
-        os.rmdir(slug, dir_fd=themes_fd)
-    except OSError:
-        sys.stdout.write(json.dumps({"ok": False, "error": "delete_failed"}))
-        return 0
-    finally:
-        os.close(themes_fd)
-
-    sys.stdout.write(json.dumps({"ok": True, "slug": slug}))
-    return 0
-
-
 def cmd_apply(slug, wallpaper_path=""):
     if not ok_component(slug):
         sys.stderr.write("invalid theme slug\n")
@@ -1018,17 +774,13 @@ def cmd_apply(slug, wallpaper_path=""):
 
 def main():
     if len(sys.argv) < 2:
-        sys.stderr.write("usage: theme-deck.py <scan|save-state|create-theme|delete-theme|apply>\n")
+        sys.stderr.write("usage: theme-deck.py <scan|save-state|apply>\n")
         return 2
     op = sys.argv[1]
     if op == "scan":
         return cmd_scan()
     if op == "save-state":
         return cmd_save_state()
-    if op == "create-theme":
-        return cmd_create_theme()
-    if op == "delete-theme" and len(sys.argv) >= 3:
-        return cmd_delete_theme(sys.argv[2])
     if op == "apply" and len(sys.argv) >= 3:
         return cmd_apply(sys.argv[2], sys.argv[3] if len(sys.argv) >= 4 else "")
     sys.stderr.write("unknown command\n")

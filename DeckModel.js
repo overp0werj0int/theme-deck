@@ -329,7 +329,7 @@ function filterAndSortThemes(themes, opts) {
     if (excludeSlug && t.slug === excludeSlug) continue
 
     if (tab === "builtin" && t.source !== "builtin") continue
-    if (tab === "user" && t.source !== "user" && t.source !== "custom") continue
+    if (tab === "user" && t.source !== "user") continue
     if (tab === "favourites" && !favSet[t.slug]) continue
 
     if (mode !== "all" && t.mode !== mode) continue

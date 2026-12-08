@@ -90,6 +90,8 @@ def test_scan_state_and_security():
         slugs = {t["slug"]: t for t in data["themes"]}
         assert "solar-forge" in slugs and "deep-ocean" in slugs
         assert slugs["solar-forge"]["mode"] == "light"
+        assert slugs["solar-forge"]["source"] == "user"
+        assert "deletable" not in slugs["solar-forge"]
         assert slugs["deep-ocean"]["mode"] == "dark"
         assert slugs["deep-ocean"]["mana"]["identity"] == "U"
 
@@ -119,31 +121,12 @@ def test_scan_state_and_security():
         res = run_helper(["scan"], env)
         assert res.returncode == 0, "scan hung or failed on FIFO!"
 
-        # 5. Create custom theme & delete ONLY owned theme
-        spec = {
-            "name": "Phyrexian Dusk",
-            "mode": "dark",
-            "wallpaperSource": os.path.join(omarchy, "themes", "deep-ocean", "backgrounds", "1-wave.png"),
-            "colors": {"background": "#121017", "foreground": "#e4dff0", "accent": "#a87be6"},
-        }
-        res = run_helper(["create-theme"], env, stdin_data=json.dumps(spec).encode())
-        assert res.returncode == 0, res.stderr.decode()
-        created = json.loads(res.stdout.decode())
-        assert created["ok"] is True and created["slug"] == "phyrexian-dusk"
-
-        # Refuse deleting an unmanaged user theme (solar-forge has no ownership marker)
+        # 5. Removed forge subcommands are rejected cleanly
+        res = run_helper(["create-theme"], env, stdin_data=b"{}")
+        assert res.returncode == 2
         res = run_helper(["delete-theme", "solar-forge"], env)
-        assert json.loads(res.stdout.decode())["ok"] is False
+        assert res.returncode == 2
         assert os.path.isdir(os.path.join(home, ".config", "omarchy", "themes", "solar-forge"))
-
-        # Allow deleting plugin-created theme
-        res = run_helper(["delete-theme", "phyrexian-dusk"], env)
-        assert json.loads(res.stdout.decode())["ok"] is True
-        assert not os.path.exists(os.path.join(home, ".config", "omarchy", "themes", "phyrexian-dusk"))
-
-        # Refuse path traversal slug
-        res = run_helper(["delete-theme", "../etc"], env)
-        assert json.loads(res.stdout.decode())["ok"] is False
 
 
 def main():

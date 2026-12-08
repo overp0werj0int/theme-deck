@@ -60,10 +60,10 @@ Item {
 
   readonly property color rarityFill: isActiveTheme ? "#e36824"
     : (isFavourite ? "#d6af3c"
-      : ((themeData && (themeData.source === "user" || themeData.source === "custom")) ? "#aebed1" : "#4b5260"))
+      : ((themeData && themeData.source === "user") ? "#aebed1" : "#4b5260"))
   readonly property color rarityRim: isActiveTheme ? "#ffd88a"
     : (isFavourite ? "#fff1b8"
-      : ((themeData && (themeData.source === "user" || themeData.source === "custom")) ? "#eef5fc" : "#9ba3b0"))
+      : ((themeData && themeData.source === "user") ? "#eef5fc" : "#9ba3b0"))
 
   function manaGlyph(sym) {
     if (sym === "W") return "✶"
@@ -83,7 +83,6 @@ Item {
 
   function sourceLabel() {
     var src = themeData ? themeData.source : "builtin"
-    if (src === "custom") return "Forged"
     if (src === "user") return "User"
     return "Built-In"
   }

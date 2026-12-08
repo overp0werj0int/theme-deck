@@ -52,7 +52,6 @@ Item {
   signal boxSelected(string tabId, string search, string colorHex, int colorTol, string mode, string sort)
   signal dismissed()
   signal randomRequested()
-  signal forgeRequested()
 
   readonly property bool searchHasFocus: overlaySearchInput.activeFocus
 
@@ -117,14 +116,14 @@ Item {
     {
       id: "all",
       title: overlay.t("box.allTitle", "All Themes"),
-      subtitle: overlay.t("box.allDesc", "Every installed built-in and custom theme ready to cast."),
+      subtitle: overlay.t("box.allDesc", "Every installed built-in and user theme ready to cast."),
       accent: String(overlay.focusedAccent),
       themes: overlay.allBoxThemes
     },
     {
       id: "user",
       title: overlay.t("box.userTitle", "User Themes"),
-      subtitle: overlay.t("box.userDesc", "Personal, community, and forged themes in your collection."),
+      subtitle: overlay.t("box.userDesc", "Personal and community themes in your collection."),
       accent: "#e58a54",
       themes: overlay.userBoxThemes
     },
@@ -440,47 +439,6 @@ Item {
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onClicked: overlay.randomRequested()
-        }
-      }
-
-      // Forge primary gilded action
-      Rectangle {
-        height: 30
-        width: Math.round(forgeRow.implicitWidth) + 22
-        radius: 15
-        anchors.verticalCenter: parent.verticalCenter
-        color: forgeMouse.containsMouse ? Qt.rgba(0.84, 0.70, 0.41, 0.30) : overlay.barGoldFill
-        border.width: 1
-        border.color: forgeMouse.containsMouse ? overlay.barGold : overlay.barGoldBorder
-
-        Row {
-          id: forgeRow
-          anchors.centerIn: parent
-          spacing: 5
-
-          PlainText {
-            anchors.verticalCenter: parent.verticalCenter
-            text: "\u{F0415}"
-            color: overlay.barGold
-            font.family: Commons.Style.font.family
-            font.pixelSize: 12
-          }
-          PlainText {
-            anchors.verticalCenter: parent.verticalCenter
-            text: overlay.t("action.newTheme", "Forge")
-            color: overlay.barFg
-            font.family: "Noto Serif"
-            font.pixelSize: 12
-            font.bold: true
-          }
-        }
-
-        MouseArea {
-          id: forgeMouse
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: overlay.forgeRequested()
         }
       }
 
