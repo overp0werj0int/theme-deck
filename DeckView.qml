@@ -213,19 +213,44 @@ Item {
 
   function checkBackgroundReady() {
     if (!bgCommittedUrl) return
-    if (bgShowingA && bgImgB.status === Image.Ready && String(bgImgB.source) === bgCommittedUrl) {
-      startBgSlide(false, bgPendingDir)
-    } else if (!bgShowingA && bgImgA.status === Image.Ready && String(bgImgA.source) === bgCommittedUrl) {
-      startBgSlide(true, bgPendingDir)
+    if (bgShowingA) {
+      if (bgSourceA === bgCommittedUrl) {
+        if (bgOpacityA < 0.99 && !bgSlideAnim.running) {
+          bgOpacityA = 1
+          bgOffsetA = 0
+          bgOpacityB = 0
+        }
+        return
+      }
+      if (bgSourceB === bgCommittedUrl && bgImgB.status === Image.Ready) {
+        startBgSlide(false, bgPendingDir)
+      }
+    } else {
+      if (bgSourceB === bgCommittedUrl) {
+        if (bgOpacityB < 0.99 && !bgSlideAnim.running) {
+          bgOpacityB = 1
+          bgOffsetB = 0
+          bgOpacityA = 0
+        }
+        return
+      }
+      if (bgSourceA === bgCommittedUrl && bgImgA.status === Image.Ready) {
+        startBgSlide(true, bgPendingDir)
+      }
     }
   }
 
   function commitBackgroundUrl(url) {
-    if (!url) return
-    bgCommittedUrl = url
+    bgCommittedUrl = url || ""
     bgPendingDir = navDirection
+    if (!bgCommittedUrl) {
+      bgSlideAnim.stop()
+      bgOpacityA = 0
+      bgOpacityB = 0
+      return
+    }
     if (!bgSourceA && !bgSourceB) {
-      bgSourceA = url
+      bgSourceA = bgCommittedUrl
       bgShowingA = true
       bgOffsetA = 0
       bgOpacityA = 1
@@ -233,11 +258,23 @@ Item {
       return
     }
     if (bgShowingA) {
-      if (bgSourceA === url) return
-      bgSourceB = url
+      if (bgSourceA === bgCommittedUrl) {
+        bgSlideAnim.stop()
+        bgOffsetA = 0
+        bgOpacityA = 1
+        bgOpacityB = 0
+        return
+      }
+      bgSourceB = bgCommittedUrl
     } else {
-      if (bgSourceB === url) return
-      bgSourceA = url
+      if (bgSourceB === bgCommittedUrl) {
+        bgSlideAnim.stop()
+        bgOffsetB = 0
+        bgOpacityB = 1
+        bgOpacityA = 0
+        return
+      }
+      bgSourceA = bgCommittedUrl
     }
     Qt.callLater(checkBackgroundReady)
   }
@@ -250,7 +287,11 @@ Item {
   }
 
   onBgTargetUrlChanged: {
-    if (!bgTargetUrl) return
+    if (!bgTargetUrl) {
+      bgDebounceTimer.stop()
+      commitBackgroundUrl("")
+      return
+    }
     if (!bgSourceA && !bgSourceB) {
       commitBackgroundUrl(bgTargetUrl)
     } else {
@@ -458,7 +499,7 @@ Item {
     var wpIdx = wallpaperIndices[slug] || 0
     var wps = selectedTheme.wallpapers || []
     var customWp = (wpIdx > 0 && wpIdx < wps.length) ? wps[wpIdx] : ""
-    currentThemeSlug = slug
+    // Keep opponent's active theme card intact while it dissolves in starlight during cast
     applyBuf = ""
 
     if (!customWp && omarchyPath) {

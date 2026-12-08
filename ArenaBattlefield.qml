@@ -55,6 +55,7 @@ Item {
   property real castCardLiftY: 0
   property real castCardScale: 1.0
   property real castTiltExtra: 0
+  property real oppDissolveProgress: 0.0
 
   // Signals to DeckView
   signal searchEdited(string text)
@@ -109,6 +110,7 @@ Item {
     castCardLiftY = 0
     castCardScale = 1.0
     castTiltExtra = 0
+    oppDissolveProgress = 0.0
   }
 
   // Smaller played card seated low on the playing table (overlapping ~1/4 of adjacent hand cards)
@@ -185,7 +187,8 @@ Item {
     }
   }
 
-  // Smooth MTG Arena card-cast arc: lifts, flies 1/4 further to table center, shrinks & lays into 22 deg table perspective
+  // Smooth MTG Arena card-cast arc: lifts, flies to our half's cast point into 22 deg perspective,
+  // and dissolves the opponent's active theme card in shimmering starlight
   SequentialAnimation {
     id: castAnim
     ParallelAnimation {
@@ -250,7 +253,7 @@ Item {
         property: "castWaveScale"
         from: 0.48
         to: 2.35
-        duration: Commons.Style.duration(300)
+        duration: Commons.Style.duration(340)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: [0.16, 1.0, 0.30, 1.0, 1.0, 1.0]
       }
@@ -259,15 +262,27 @@ Item {
         property: "castWaveOpacity"
         from: 0.85
         to: 0.0
-        duration: Commons.Style.duration(300)
+        duration: Commons.Style.duration(340)
         easing.type: Easing.OutCubic
       }
       NumberAnimation {
         target: arena
         property: "castFlashOpacity"
         to: 0.0
-        duration: Commons.Style.duration(300)
+        duration: Commons.Style.duration(340)
         easing.type: Easing.OutCubic
+      }
+      // Opponent active theme card dissolves cleanly into rising starlight on impact
+      SequentialAnimation {
+        PauseAnimation { duration: Commons.Style.duration(80) }
+        NumberAnimation {
+          target: arena
+          property: "oppDissolveProgress"
+          from: 0.0
+          to: 1.0
+          duration: Commons.Style.duration(440)
+          easing.type: Easing.OutCubic
+        }
       }
     }
     ScriptAction {
@@ -341,7 +356,7 @@ Item {
         GradientStop { position: 1.00; color: Qt.rgba(arena.focusedBg.r, arena.focusedBg.g, arena.focusedBg.b, arena.focusedIsLight ? 0.95 : 0.94) }
       }
 
-      readonly property int arenaTop: 74
+      readonly property int arenaTop: 58
       readonly property int arenaBottom: tableSurface.height - 16
       readonly property int arenaH: Math.max(200, arenaBottom - arenaTop)
       readonly property int halfH: Math.round(arenaH / 2)
@@ -434,6 +449,7 @@ Item {
         y: Math.round(tableSurface.arenaTop + tableSurface.halfH * 0.50 - oppAltarSize / 2)
         width: oppAltarSize
         height: oppAltarSize
+        opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
         z: 12
 
         Rectangle {
@@ -954,17 +970,6 @@ Item {
             }
           }
         }
-
-        // Inlaid Spectrum Mana Conduit
-        SpectrumRibbon {
-          width: parent.width
-          deck: arena.filteredThemes
-          selectedIndex: arena.selectedIndex
-          borderColor: arena.chromeOutline
-          needleFill: arena.chromeFg
-          needleBorder: arena.focusedBg
-          onJumpRequested: function(pos) { arena.spectrumJumpRequested(pos) }
-        }
       }
 
       // ---- 2A. OPPONENT'S HALF (TOP-CENTER): ACTIVE THEME CARD FLOATING IN REVERSE DIRECTION ----
@@ -972,23 +977,24 @@ Item {
         id: opponentCardHolder
         visible: arena.activeTheme !== null
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(tableSurface.arenaTop + tableSurface.halfH * 0.50 - height / 2)
+        y: Math.round(tableSurface.arenaTop + tableSurface.halfH * 0.50 - height / 2 - arena.oppDissolveProgress * 18)
         width: arena.playedCardWidth
         height: arena.playedCardHeight
-        scale: Math.min(0.74, (tableSurface.halfH - 22) / Math.max(1, arena.playedCardHeight))
+        scale: Math.min(0.74, (tableSurface.halfH - 22) / Math.max(1, arena.playedCardHeight)) * (1.0 + arena.oppDissolveProgress * 0.06)
         z: 24
 
         property real oppFloatY: 0
         SequentialAnimation on oppFloatY {
-          running: arena.animateCard && arena.visible && arena.activeTheme !== null && Commons.Style.duration(100) > 0
+          running: arena.animateCard && arena.visible && arena.activeTheme !== null && !arena.casting && Commons.Style.duration(100) > 0
           loops: Animation.Infinite
           NumberAnimation { from: 0; to: -4; duration: 2400; easing.type: Easing.InOutSine }
           NumberAnimation { from: -4; to: 0; duration: 2400; easing.type: Easing.InOutSine }
         }
 
-        // Consistent downward-cast blurred shadow (not rotated 180 deg)
+        // Consistent downward-cast blurred shadow (fades out as card dissolves into starlight)
         SoftShadow {
           anchors.fill: parent
+          opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.45)
           offset: Qt.vector2d(0, 14 - opponentCardHolder.oppFloatY * 0.5)
           radius: 13
           blur: 28
@@ -1002,6 +1008,7 @@ Item {
           width: parent.width
           height: parent.height
           rotation: 180
+          opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.28)
           themeData: arena.activeTheme
           deckIndex: 0
           deckCount: Math.max(1, arena.filteredThemes.length + 1)
@@ -1011,6 +1018,76 @@ Item {
           wallpaperIndex: 0
           animateBob: false
           showShadow: false
+        }
+
+        // Shimmering starlight bloom veil washing over the opponent card as it dissolves
+        Rectangle {
+          anchors.fill: parent
+          y: opponentCardHolder.oppFloatY
+          radius: 13
+          visible: arena.oppDissolveProgress > 0.005
+          opacity: Math.sin(Math.min(1.0, arena.oppDissolveProgress * 1.15) * Math.PI) * 0.62
+          gradient: Gradient {
+            GradientStop { position: 0.0; color: "#ffffff" }
+            GradientStop { position: 0.5; color: "#ffe9a8" }
+            GradientStop { position: 1.0; color: Qt.lighter(arena.opponentAccent, 1.45) }
+          }
+        }
+
+        // 36 GPU Starlight Motes drifting upward & sparkling as the opponent card dissolves
+        Item {
+          anchors.fill: parent
+          visible: arena.oppDissolveProgress > 0.005
+          z: 8
+
+          Repeater {
+            model: 36
+            delegate: Item {
+              required property int index
+              // Deterministic golden-ratio scatter across the card face
+              readonly property real fx: ((index * 0.61803398875) % 1.0)
+              readonly property real fy: ((index * 0.38196601125 + 0.13) % 1.0)
+              readonly property real delay: (index % 9) * 0.038
+              readonly property real localT: Math.max(0, Math.min(1, (arena.oppDissolveProgress - delay) / Math.max(0.15, 0.72 - delay * 0.4)))
+              readonly property real sparkleAlpha: localT <= 0 || localT >= 1 ? 0 : Math.sin(localT * Math.PI)
+              readonly property real driftX: (fx - 0.5) * 86
+              readonly property real driftY: -(36 + (index % 7) * 14)
+              readonly property real baseSize: 5 + (index % 4) * 3
+              readonly property color moteColor: (index % 3 === 0) ? "#ffffff" : ((index % 3 === 1) ? "#ffe9a8" : Qt.lighter(arena.opponentAccent, 1.45))
+
+              x: Math.round(fx * opponentCardHolder.width + driftX * localT - width / 2)
+              y: Math.round(fy * opponentCardHolder.height + driftY * localT - height / 2)
+              width: baseSize * 2
+              height: baseSize * 2
+              opacity: sparkleAlpha
+              scale: 0.35 + sparkleAlpha * 0.85
+              rotation: (index * 23) + localT * 65
+
+              // Soft starlight halo
+              Rectangle {
+                anchors.centerIn: parent
+                width: parent.width
+                height: parent.height
+                radius: width / 2
+                color: Qt.rgba(moteColor.r, moteColor.g, moteColor.b, 0.38)
+              }
+              // Crisp 4-point starlight cross glint
+              Rectangle {
+                anchors.centerIn: parent
+                width: parent.width * 0.92
+                height: Math.max(1.5, parent.height * 0.16)
+                radius: height / 2
+                color: moteColor
+              }
+              Rectangle {
+                anchors.centerIn: parent
+                width: Math.max(1.5, parent.width * 0.16)
+                height: parent.height * 0.92
+                radius: width / 2
+                color: moteColor
+              }
+            }
+          }
         }
       }
 
@@ -1023,6 +1100,7 @@ Item {
         y: tableSurface.arenaTop + 20
         width: Math.min(256, Math.round(tableSurface.width * 0.20))
         spacing: 8
+        opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
         z: 22
 
         property real floatY: 0
@@ -1104,6 +1182,7 @@ Item {
         y: tableSurface.arenaTop + 16
         width: 138
         height: 138
+        opacity: Math.max(0, 1.0 - arena.oppDissolveProgress * 1.15)
         z: 22
 
         property real floatY: 0
