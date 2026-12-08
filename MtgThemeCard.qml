@@ -328,28 +328,6 @@ Item {
             sourceSize.width: card.isCentered ? 480 : 300
             sourceSize.height: card.isCentered ? 320 : 200
           }
-
-          // Subtle recessed inner shadow at top & bottom of art window
-          Rectangle {
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 14
-            gradient: Gradient {
-              GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.36) }
-              GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.0) }
-            }
-          }
-          Rectangle {
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 18
-            gradient: Gradient {
-              GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.0) }
-              GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.42) }
-            }
-          }
         }
 
         // Anti-aliased rounded mask (radius 7, identical to Title / Type / Oracle sections)
