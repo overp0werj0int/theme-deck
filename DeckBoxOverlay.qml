@@ -1056,8 +1056,8 @@ Item {
                 : deckBoxItem.modelData.subtitle
               color: overlay.barMuted
               opacity: deckBoxItem.isEmpty ? 0.72 : 1.0
-              font.family: Commons.Style.font.family
-              font.pixelSize: 11
+              font.family: "Noto Serif"
+              font.pixelSize: 12
             }
           }
 
@@ -1080,6 +1080,36 @@ Item {
           }
         }
       }
+    }
+  }
+
+  // ---- 3. KEYBOARD SHORTCUTS HELP AT BOTTOM OF OVERLAY ----
+  Column {
+    anchors.bottom: parent.bottom
+    anchors.bottomMargin: 28
+    anchors.horizontalCenter: parent.horizontalCenter
+    width: Math.min(overlay.width - 64, 960)
+    spacing: 4
+    z: 20
+
+    PlainText {
+      width: parent.width
+      horizontalAlignment: Text.AlignHCenter
+      wrapMode: Text.WordWrap
+      text: overlay.t("boxes.keysPrimary", "←/→ Browse · ↑/↓ Jump 5 · Enter Cast · W / [ ] Wallpaper · F Favourite · Space Peek · V Fit")
+      color: overlay.barMuted
+      font.family: "Noto Serif"
+      font.pixelSize: 13
+    }
+
+    PlainText {
+      width: parent.width
+      horizontalAlignment: Text.AlignHCenter
+      wrapMode: Text.WordWrap
+      text: overlay.t("boxes.keysSecondary", "Tab Decks · / Search · C Color · S Sort · R Random · Esc Close")
+      color: overlay.barMuted
+      font.family: "Noto Serif"
+      font.pixelSize: 13
     }
   }
 }
