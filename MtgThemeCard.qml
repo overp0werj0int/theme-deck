@@ -16,6 +16,8 @@ Item {
   property int wallpaperIndex: 0
   property bool animateBob: true
   property bool showShadow: true
+  property Item backdropSource: null
+  property rect backdropRect: Qt.rect(0, 0, 0, 0)
 
   signal cardClicked()
   signal favouriteToggled()
@@ -138,16 +140,60 @@ Item {
     color: Qt.rgba(0, 0, 0, card.isCentered ? 0.58 : 0.40)
   }
 
-  // Main MTG card stock (clean straight borderless shell, no steppy outer stroke)
-  Rectangle {
+  // Main MTG card stock (90% opacity border with live GPU backdrop blur)
+  Item {
     id: cardBody
     x: 0
     y: card.bobOffset
     width: card.width
     height: card.height
-    radius: 13
-    antialiasing: true
-    color: card.frame.outer
+
+    readonly property bool useGpuBackdrop: cardBody.GraphicsInfo.api !== GraphicsInfo.Software
+      && card.backdropSource !== null && card.backdropRect.width > 0 && card.backdropRect.height > 0
+    readonly property color outerColor: Qt.color(card.frame.outer)
+
+    Rectangle {
+      id: outerBlurMask
+      anchors.fill: parent
+      radius: 13
+      antialiasing: true
+      color: "#ffffff"
+      layer.enabled: cardBody.useGpuBackdrop
+      layer.smooth: true
+      visible: false
+    }
+
+    ShaderEffectSource {
+      id: borderBackdropCapture
+      anchors.fill: parent
+      visible: false
+      live: cardBody.useGpuBackdrop
+      hideSource: false
+      sourceItem: cardBody.useGpuBackdrop ? card.backdropSource : null
+      sourceRect: card.backdropRect
+    }
+
+    MultiEffect {
+      anchors.fill: parent
+      visible: cardBody.useGpuBackdrop
+      source: borderBackdropCapture
+      autoPaddingEnabled: false
+      blurEnabled: true
+      blur: 0.85
+      blurMax: 28
+      maskEnabled: true
+      maskSource: outerBlurMask
+      maskThresholdMin: 0.5
+      maskSpreadAtMin: 1.0
+    }
+
+    // Smooth 90% opacity card border tinted with theme outer color
+    Rectangle {
+      anchors.fill: parent
+      radius: 13
+      antialiasing: true
+      color: Qt.rgba(cardBody.outerColor.r, cardBody.outerColor.g, cardBody.outerColor.b, 0.90)
+    }
 
     // Subtle metallic foil sheen across centered card
     Rectangle {

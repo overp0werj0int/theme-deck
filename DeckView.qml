@@ -1111,6 +1111,8 @@ Item {
           wallpaperIndex: (themeData && typeof root.wallpaperIndices[themeData.slug] === "number")
             ? root.wallpaperIndices[themeData.slug] : 0
           animateBob: root.animateCard && isPlayedCard && settledOnAltar && !battlefield.casting
+          backdropSource: (isPlayedCard && settledOnAltar && !battlefield.casting) ? battlefield : null
+          backdropRect: Qt.rect(slotCard.x - battlefield.x, slotCard.y + slotCard.bobOffset - battlefield.y, slotCard.width, slotCard.height)
 
           width: battlefield.playedCardWidth
           height: battlefield.playedCardHeight
