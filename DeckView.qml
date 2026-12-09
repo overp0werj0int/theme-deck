@@ -849,7 +849,21 @@ Item {
         return
       }
 
-      if (root.activeModal === "deckBoxes") return
+      if (root.activeModal === "deckBoxes") {
+        if (!deckBoxLoader.item) return
+        if (event.key === Qt.Key_Left || event.key === Qt.Key_H) {
+          deckBoxLoader.item.stepBox(-1); event.accepted = true
+        } else if (event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_Tab) {
+          deckBoxLoader.item.stepBox(1); event.accepted = true
+        } else if (event.key === Qt.Key_Backtab) {
+          deckBoxLoader.item.stepBox(-1); event.accepted = true
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+          deckBoxLoader.item.confirmSelectedBox(); event.accepted = true
+        } else if (event.key === Qt.Key_Slash) {
+          deckBoxLoader.item.focusSearch(); event.accepted = true
+        }
+        return
+      }
 
       if (root.activeModal === "peek") {
         if (event.key === Qt.Key_Space || event.key === Qt.Key_P) {
@@ -1170,6 +1184,8 @@ Item {
           root.jumpRandom()
           keyCatcher.forceActiveFocus()
         }
+
+        onSearchBlurred: keyCatcher.forceActiveFocus()
       }
     }
   }

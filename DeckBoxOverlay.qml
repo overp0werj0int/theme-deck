@@ -22,6 +22,7 @@ Item {
   // Stable per-collection seed so empty-box fallback art stays cached across reopens
   readonly property real fallbackArtSeed: 0.37
   property color focusedAccent: "#7aa2f7"
+  property int selectedBoxIndex: 0
 
   // Fixed MTG Arena gilded-obsidian overlay palette (intentionally independent of active theme)
   readonly property color barBg: Qt.rgba(0.08, 0.08, 0.11, 0.90)
@@ -40,6 +41,7 @@ Item {
   signal boxSelected(string tabId, string search, string colorHex, int colorTol, string mode, string sort)
   signal dismissed()
   signal randomRequested()
+  signal searchBlurred()
 
   readonly property bool searchHasFocus: overlaySearchInput.activeFocus
 
@@ -47,6 +49,60 @@ Item {
     if (!strings) return fallback
     var val = strings.t(key)
     return val === key && fallback ? fallback : val
+  }
+
+  function boxIndexForTab(tabId) {
+    for (var i = 0; i < boxSpecs.length; i++) {
+      if (boxSpecs[i].id === tabId) return i
+    }
+    return 0
+  }
+
+  function ensureValidSelectedBox(preferredIndex) {
+    var specs = boxSpecs
+    if (!specs || specs.length === 0) return
+    var idx = (typeof preferredIndex === "number" && preferredIndex >= 0 && preferredIndex < specs.length)
+      ? preferredIndex : selectedBoxIndex
+    if (specs[idx] && specs[idx].themes && specs[idx].themes.length > 0) {
+      selectedBoxIndex = idx
+      return
+    }
+    for (var i = 0; i < specs.length; i++) {
+      if (specs[i] && specs[i].themes && specs[i].themes.length > 0) {
+        selectedBoxIndex = i
+        return
+      }
+    }
+    selectedBoxIndex = idx
+  }
+
+  function stepBox(delta) {
+    var specs = boxSpecs
+    if (!specs || specs.length === 0) return
+    var n = specs.length
+    var step = delta >= 0 ? 1 : -1
+    for (var tries = 1; tries <= n; tries++) {
+      var next = ((selectedBoxIndex + step * tries) % n + n) % n
+      if (specs[next] && specs[next].themes && specs[next].themes.length > 0) {
+        selectedBoxIndex = next
+        return
+      }
+    }
+  }
+
+  function confirmSelectedBox() {
+    var specs = boxSpecs
+    if (!specs || selectedBoxIndex < 0 || selectedBoxIndex >= specs.length) return
+    var spec = specs[selectedBoxIndex]
+    if (!spec || !spec.themes || spec.themes.length === 0) return
+    overlay.boxSelected(
+      spec.id,
+      overlay.draftSearchText,
+      overlay.draftColorHex,
+      overlay.draftColorTolerance,
+      overlay.draftModeFilter,
+      overlay.draftSortMode
+    )
   }
 
   function openWithState(tab, search, colorHex, colorTol, mode, sort) {
@@ -57,7 +113,11 @@ Item {
     draftModeFilter = mode || "all"
     draftSortMode = sort || "name_asc"
     colorPopoverOpen = false
+    ensureValidSelectedBox(boxIndexForTab(activeSourceTab))
   }
+
+  onBoxSpecsChanged: ensureValidSelectedBox(selectedBoxIndex)
+  Component.onCompleted: ensureValidSelectedBox(boxIndexForTab(activeSourceTab))
 
   function randomFallbackArtPath(salt) {
     if (!Array.isArray(allThemes) || allThemes.length === 0) return ""
@@ -227,7 +287,10 @@ Item {
             if (overlay.draftSearchText) overlay.draftSearchText = ""
             else overlay.dismissed()
           }
-          Keys.onReturnPressed: overlaySearchInput.focus = false
+          Keys.onReturnPressed: {
+            overlaySearchInput.focus = false
+            overlay.searchBlurred()
+          }
         }
 
         PlainText {
@@ -512,7 +575,7 @@ Item {
 
       PlainText {
         anchors.horizontalCenter: parent.horizontalCenter
-        text: overlay.t("boxes.subheading", "Click any deck box to redeal into your hand · Esc to keep current hand")
+        text: overlay.t("boxes.subheading", "←/→ to choose a deck · Enter or click to redeal · Esc to keep current hand")
         color: overlay.barMuted
         font.family: "Noto Serif"
         font.pixelSize: 13
@@ -558,24 +621,25 @@ Item {
             }
             return overlay.randomFallbackArtPath(index * 0.37)
           }
-          readonly property bool hovered: boxMouse.containsMouse && !isEmpty
+          readonly property bool isSelected: !isEmpty && overlay.selectedBoxIndex === index
 
           width: Math.min(286, Math.max(230, Math.round((overlay.width - 180) / 3.4)))
           height: 364
 
-          // Warm luminous glow behind the deck box
+          // Warm luminous elevation halo behind the selected deck box
           SoftShadow {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 66
+            y: deckBoxItem.isSelected ? 54 : 70
             width: parent.width - 28
             height: 176
-            offset: Qt.vector2d(0, 8)
+            offset: Qt.vector2d(0, deckBoxItem.isSelected ? 16 : 6)
             radius: 26
-            blur: deckBoxItem.hovered ? 48 : (deckBoxItem.isCurrentBox ? 34 : 24)
-            spread: deckBoxItem.hovered ? 8 : 2
+            blur: deckBoxItem.isSelected ? 54 : 20
+            spread: deckBoxItem.isSelected ? 9 : 0
             color: Qt.rgba(deckBoxItem.boxAccent.r, deckBoxItem.boxAccent.g, deckBoxItem.boxAccent.b,
-              deckBoxItem.hovered ? 0.56 : (deckBoxItem.isCurrentBox ? 0.34 : 0.20))
-            Behavior on blur { NumberAnimation { duration: Commons.Style.duration(180); easing.type: Easing.OutCubic } }
+              deckBoxItem.isSelected ? 0.54 : 0.14)
+            Behavior on y { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
+            Behavior on blur { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
           }
 
           // ---- BOX & CARDS STAGE ----
@@ -583,12 +647,12 @@ Item {
             id: boxVisual
             width: parent.width
             height: 256
-            y: deckBoxItem.hovered ? -8 : 0
-            scale: deckBoxItem.hovered ? 1.03 : 1.0
+            y: deckBoxItem.isSelected ? -16 : 2
+            scale: deckBoxItem.isSelected ? 1.05 : 0.98
             Behavior on y { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
             Behavior on scale { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
 
-            // Dark interior back wall of the straight-on open deck box (flush with frontSleeve)
+            // Dark interior back wall of the straight-on open deck box (flush with frontSleeve, no outline)
             Rectangle {
               anchors.horizontalCenter: parent.horizontalCenter
               y: 124
@@ -597,10 +661,6 @@ Item {
               radius: 8
               antialiasing: true
               color: "#0c0d14"
-              border.width: 1
-              border.color: (deckBoxItem.hovered || deckBoxItem.isCurrentBox)
-                ? Qt.rgba(deckBoxItem.boxAccent.r, deckBoxItem.boxAccent.g, deckBoxItem.boxAccent.b, 0.38)
-                : Qt.rgba(1, 1, 1, 0.14)
               z: 1
             }
 
@@ -635,9 +695,9 @@ Item {
                   height: 299
                   scale: modelData.scale
                   transformOrigin: Item.Top
-                  x: Math.round(parent.width * 0.50 - width / 2 + modelData.dir * (fannedCards.fanOffset + (deckBoxItem.hovered ? 8 : 0)))
-                  y: deckBoxItem.hovered ? modelData.hoverY : modelData.baseY
-                  rotation: deckBoxItem.hovered ? modelData.hoverRot : modelData.rot
+                  x: Math.round(parent.width * 0.50 - width / 2 + modelData.dir * (fannedCards.fanOffset + (deckBoxItem.isSelected ? 10 : 0)))
+                  y: deckBoxItem.isSelected ? modelData.hoverY : modelData.baseY
+                  rotation: deckBoxItem.isSelected ? modelData.hoverRot : modelData.rot
                   z: modelData.z
                   themeData: deckBoxItem.previewCards.length > modelData.slot ? deckBoxItem.previewCards[modelData.slot] : null
                   deckIndex: modelData.slot
@@ -662,19 +722,19 @@ Item {
               height: 108
               z: 20
 
-              // Grounded soft shadow beneath the deck box
+              // Grounded soft shadow beneath the deck box (deepens when elevated)
               SoftShadow {
                 anchors.fill: parent
-                offset: Qt.vector2d(0, 12)
+                offset: Qt.vector2d(0, deckBoxItem.isSelected ? 22 : 10)
                 radius: 8
-                blur: 24
-                spread: 1
-                color: Qt.rgba(0, 0, 0, 0.72)
+                blur: deckBoxItem.isSelected ? 36 : 20
+                spread: deckBoxItem.isSelected ? 2 : 0
+                color: Qt.rgba(0, 0, 0, deckBoxItem.isSelected ? 0.80 : 0.62)
+                Behavior on blur { NumberAnimation { duration: Commons.Style.duration(200); easing.type: Easing.OutCubic } }
               }
 
               readonly property bool useGpuSleeve: frontSleeve.GraphicsInfo.api !== GraphicsInfo.Software
               readonly property string sleeveArtUrl: DeckModel.fileUrl(deckBoxItem.heroArtPath)
-              readonly property bool sleeveLit: deckBoxItem.hovered || deckBoxItem.isCurrentBox
 
               function traceSleevePath(ctx, w, h, r, i) {
                 var sr = Math.max(1, r - i)
@@ -865,31 +925,6 @@ Item {
                 }
               }
 
-              // Shared crisp outer rim stroke following the exact concentric rounded path
-              Canvas {
-                anchors.fill: parent
-                antialiasing: true
-                renderStrategy: Canvas.Cooperative
-                property color accentCol: deckBoxItem.boxAccent
-                property bool lit: frontSleeve.sleeveLit
-                onAccentColChanged: requestPaint()
-                onLitChanged: requestPaint()
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
-                onPaint: {
-                  var ctx = getContext("2d")
-                  ctx.reset()
-                  ctx.clearRect(0, 0, width, height)
-                  var lw = lit ? 2.0 : 1.0
-                  frontSleeve.traceSleevePath(ctx, width, height, 8, lw * 0.5)
-                  ctx.lineJoin = "round"
-                  ctx.lineCap = "round"
-                  ctx.strokeStyle = lit ? accentCol : "rgba(255,255,255,0.24)"
-                  ctx.lineWidth = lw
-                  ctx.stroke()
-                }
-              }
-
               // Centered circular box emblem medallion at the bottom notch
               Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -1017,7 +1052,7 @@ Item {
               PlainText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: deckBoxItem.modelData.title
-                color: deckBoxItem.hovered ? "#ffffff" : "#f0e7d4"
+                color: deckBoxItem.isSelected ? "#ffffff" : "#cfc7b8"
                 font.family: "Noto Serif"
                 font.pixelSize: 17
                 font.bold: true
@@ -1066,15 +1101,10 @@ Item {
             hoverEnabled: true
             enabled: !deckBoxItem.isEmpty
             cursorShape: deckBoxItem.isEmpty ? Qt.ArrowCursor : Qt.PointingHandCursor
+            onPositionChanged: if (!deckBoxItem.isEmpty && overlay.selectedBoxIndex !== deckBoxItem.index) overlay.selectedBoxIndex = deckBoxItem.index
             onClicked: {
-              overlay.boxSelected(
-                deckBoxItem.modelData.id,
-                overlay.draftSearchText,
-                overlay.draftColorHex,
-                overlay.draftColorTolerance,
-                overlay.draftModeFilter,
-                overlay.draftSortMode
-              )
+              overlay.selectedBoxIndex = deckBoxItem.index
+              overlay.confirmSelectedBox()
             }
           }
         }
