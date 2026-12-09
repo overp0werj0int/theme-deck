@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "p0werj0int.theme-deck",
-  "name": "MTG Theme Deck",
+  "name": "Theme Deck",
   "version": "1.0.0",
   "author": "p0werj0int",
-  "description": "Magic: The Gathering Arena style 3D card-deck theme switcher for Omarchy with deck boxes, color search, favourites, and wallpaper preview",
+  "description": "Deck building game style 3D card-deck theme switcher for Omarchy with deck boxes, color search, favourites, and wallpaper preview",
   "kinds": [
     "overlay",
     "bar-widget"
@@ -15,8 +15,8 @@
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "MTG Theme Deck",
-    "description": "Open the MTG-style theme card deck",
+    "displayName": "Theme Deck",
+    "description": "Open the deck building game style theme card deck",
     "category": "Appearance",
     "allowMultiple": false,
     "defaultSection": "right"

@@ -1,13 +1,13 @@
-# MTG Theme Deck (`p0werj0int.theme-deck`)
+# Theme Deck (`p0werj0int.theme-deck`)
 
-A Magic: The Gathering Arena style 3D card-deck theme switcher plugin for the Omarchy shell (`omarchy-shell`), inspired by Noctalia's Wallpaper Deck.
+A deck building game style 3D card-deck theme switcher plugin for the Omarchy shell (`omarchy-shell`), inspired by Noctalia's Wallpaper Deck.
 
-![MTG Theme Deck Preview](preview.png)
+![Theme Deck Preview](preview.png)
 
 ## Features
 
-- **Magic: The Gathering Theme Cards**: Every installed built-in and user Omarchy theme is rendered as an MTG-style card with a tinted frame border, mana-identity gradient (`W` Plains, `U` Island, `B` Swamp, `R` Mountain, `G` Forest, `M` Multicolor Gold, `C` Relic Monochrome), accent pinline, serif title bar, mana cost pips, rounded wallpaper art window, type line with rarity set emblem, palette swatch matrix + italic flavor box, collector number, and a beveled Power/Toughness box (`contrast / wallpapers`).
-- **3D MTG Arena Tabletop**: Angled GPU-accelerated playing table with symmetric opponent/player halves, library deck stacks, landscape wallpaper card wings that unstack on hover, orbiting mana orb rings at the midline borders, and an animated cast arc that dissolves the active opponent card in starlight.
+- **Deck Building Game Theme Cards**: Every installed built-in and user Omarchy theme is rendered as a deck building game style card with a tinted frame border, mana-identity gradient (`W` Plains, `U` Island, `B` Swamp, `R` Mountain, `G` Forest, `M` Multicolor Gold, `C` Relic Monochrome), accent pinline, serif title bar, mana cost pips, rounded wallpaper art window, type line with rarity set emblem, palette swatch matrix + italic flavor box, collector number, and a beveled Power/Toughness box (`contrast / wallpapers`).
+- **3D Deck Building Game Tabletop**: Angled GPU-accelerated playing table with symmetric opponent/player halves, library deck stacks, landscape wallpaper card wings that unstack on hover, orbiting mana orb rings at the midline borders, and an animated cast arc that dissolves the active opponent card in starlight.
 - **Deck Box Selector & Filtering**: Click the library stack or press `Tab` to open the Deck Box overlay (`All Themes`, `User Themes`, `Favourites`), search by name/mana/hex (`/`), filter by hue with the Color Search popover (`C`), switch `All`/`Dark`/`Light` mode, or sort by `A-Z`, `Z-A`, `Colour`, `Contrast`, `Newest`, or `Oldest` (`S`).
 - **Live Fullscreen Wallpaper Preview & Peek Mode**: Double-buffered crossfading fullscreen wallpaper preview behind the table, fit-mode cycling (`Cover`, `Contain`, `Stretch`), per-card wallpaper selection (click or `W` / `[` / `]`), and `Space` Peek mode to inspect the wallpaper unobstructed.
 - **Bar Widget & IPC**: Includes an Omarchy bar widget (`󰘸`) and parameterless IPC target `p0werj0int.theme-deck` (`open`, `close`, `toggle`, `rescan`).
