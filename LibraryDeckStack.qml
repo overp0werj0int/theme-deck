@@ -86,12 +86,11 @@ Item {
     surfaceColor: stack.surfaceColor
   }
 
-  // Compact deck count pill nestled at bottom-right of the player's deck stack
+  // Compact deck count pill resting on the tabletop centered directly above the deck stack
   Rectangle {
     visible: stack.showCountBadge
-    anchors.right: topDeckCard.right
-    anchors.bottom: topDeckCard.bottom
-    anchors.margins: 8
+    anchors.horizontalCenter: parent.horizontalCenter
+    y: Math.round(-stack.stackThicknessPx - height - 10)
     height: 20
     width: Math.round(stackCntTxt.implicitWidth) + 14
     radius: 10
