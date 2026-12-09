@@ -40,6 +40,7 @@ Item {
   property bool pendingBoxFocusSearch: false
   property bool pendingBoxColorPopover: false
   property string lastCastSlug: ""
+  property var pendingApplyCommand: []
 
   readonly property var favouritesMap: {
     var m = Object.create(null)
@@ -375,6 +376,7 @@ Item {
   }
 
   function prepareClose() {
+    launchPendingApply()
     dismissingAfterCast = false
     activeModal = "none"
     deckBoxWarm = false
@@ -534,26 +536,34 @@ Item {
     return false
   }
 
+  function launchPendingApply() {
+    if (!pendingApplyCommand || pendingApplyCommand.length === 0 || applyProc.running) return
+    applyBuf = ""
+    applyProc.command = pendingApplyCommand
+    pendingApplyCommand = []
+    applyProc.running = true
+    applyKillTimer.restart()
+  }
+
   function applySelectedTheme() {
-    if (!selectedTheme || battlefield.casting || applyProc.running) return
+    if (!selectedTheme || battlefield.casting || applyProc.running || pendingApplyCommand.length > 0) return
     var slug = selectedTheme.slug
     if (!isKnownThemeSlug(slug)) return
     var wpIdx = wallpaperIndices[slug] || 0
     var wps = selectedTheme.wallpapers || []
     var customWp = (wpIdx > 0 && wpIdx < wps.length) ? wps[wpIdx] : ""
-    // Keep opponent's active theme card intact while it dissolves in starlight during cast
+    // Keep opponent's active theme card intact while it dissolves in starlight during cast.
+    // Defer omarchy-theme-set until the cast animation finishes so hyprctl reload, shell
+    // palette retinting, and background app hooks never stall the 60 FPS cast arc.
     lastCastSlug = slug
-    applyBuf = ""
 
     if (!customWp && omarchyPath) {
-      applyProc.command = [omarchyPath + "/bin/omarchy-theme-set", slug]
+      pendingApplyCommand = [omarchyPath + "/bin/omarchy-theme-set", slug]
     } else {
       var args = ["/usr/bin/python3", "-I", "-S", helperScript, "apply", slug]
       if (customWp) args.push(customWp)
-      applyProc.command = args
+      pendingApplyCommand = args
     }
-    applyProc.running = true
-    applyKillTimer.restart()
 
     battlefield.playCastAnimation()
   }
@@ -567,10 +577,11 @@ Item {
 
   Timer {
     id: postCastDismissTimer
-    interval: 170
+    interval: 120
     repeat: false
     onTriggered: {
       root.dismissingAfterCast = false
+      root.launchPendingApply()
       root.resetTransientFiltersAfterCast()
       root.dismissRequested()
     }
@@ -963,6 +974,7 @@ Item {
       onDeckStackClicked: root.openDeckBoxes(false, false)
       onCastAnimationFinished: {
         if (Commons.Style.duration(100) === 0) {
+          root.launchPendingApply()
           root.resetTransientFiltersAfterCast()
           root.dismissRequested()
         } else {
@@ -1056,7 +1068,7 @@ Item {
             ? root.wallpaperIndices[themeData.slug] : 0
           animateBob: root.active && root.activeModal === "none" && root.animateCard && isPlayedCard && settledOnAltar && !battlefield.casting && !root.dealing
           showBack: dealFaceDown
-          backdropSource: (root.active && root.activeModal === "none" && isPlayedCard && settledOnAltar && !battlefield.casting && !root.dealing) ? battlefield : null
+          backdropSource: (root.active && root.activeModal === "none" && isPlayedCard && settledOnAltar && !root.dealing) ? battlefield : null
           backdropRect: Qt.rect(slotCard.x - battlefield.x, slotCard.y - battlefield.y, slotCard.width, slotCard.height)
 
           width: battlefield.playedCardWidth
