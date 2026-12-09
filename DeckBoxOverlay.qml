@@ -140,11 +140,10 @@ Item {
     }
   }
 
-  // ---- 1. SIMPLIFIED GILDED FLOATING TOP FILTER BAR (Fixed overlay aesthetic, no cards badge) ----
+  // ---- 1. SIMPLIFIED GILDED FLOATING TOP FILTER BAR (Centered between top edge & heading) ----
   Rectangle {
     id: topBar
-    anchors.top: parent.top
-    anchors.topMargin: 28
+    y: Math.max(16, Math.round((boxGallery.y - height) * 0.5))
     anchors.horizontalCenter: parent.horizontalCenter
     width: Math.min(parent.width - 64, Math.round(barContentRow.implicitWidth) + 20)
     height: 44
@@ -492,6 +491,7 @@ Item {
 
   // ---- 2. CENTERED FLAT MTG DECK BOXES GALLERY (All · User · Favourites) ----
   Column {
+    id: boxGallery
     anchors.centerIn: parent
     anchors.verticalCenterOffset: 18
     spacing: 26
@@ -1079,36 +1079,6 @@ Item {
           }
         }
       }
-    }
-  }
-
-  // ---- 3. KEYBOARD SHORTCUTS HELP AT BOTTOM OF OVERLAY ----
-  Column {
-    anchors.bottom: parent.bottom
-    anchors.bottomMargin: 28
-    anchors.horizontalCenter: parent.horizontalCenter
-    width: Math.min(overlay.width - 64, 960)
-    spacing: 4
-    z: 20
-
-    PlainText {
-      width: parent.width
-      horizontalAlignment: Text.AlignHCenter
-      wrapMode: Text.WordWrap
-      text: overlay.t("boxes.keysPrimary", "←/→ Browse · ↑/↓ Jump 5 · Enter Cast · W / [ ] Wallpaper · F Favourite · Space Peek · V Fit")
-      color: overlay.barMuted
-      font.family: "Noto Serif"
-      font.pixelSize: 13
-    }
-
-    PlainText {
-      width: parent.width
-      horizontalAlignment: Text.AlignHCenter
-      wrapMode: Text.WordWrap
-      text: overlay.t("boxes.keysSecondary", "Tab Decks · / Search · C Color · S Sort · R Random · Esc Close")
-      color: overlay.barMuted
-      font.family: "Noto Serif"
-      font.pixelSize: 13
     }
   }
 }

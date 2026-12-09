@@ -753,6 +753,61 @@ Item {
         isLightTheme: arena.focusedIsLight
       }
 
+      // ---- 2D. ETCHED PLAYMAT KEYBOARD LEGEND (Top half, between cast column & opponent deck) ----
+      // Lives inside tableSurface so it inherits tablePlane's unified Matrix4x4 perspective cleanly.
+      Column {
+        id: tabletopKeyHelp
+        readonly property real laneLeft: opponentAltar.x + opponentAltar.width + 16
+        readonly property real laneRight: opponentDeckStack.x - 16
+        readonly property real laneCenterX: (laneLeft + laneRight) * 0.5
+        readonly property color keyInk: Qt.rgba(arena.focusedFg.r, arena.focusedFg.g, arena.focusedFg.b, arena.focusedIsLight ? 0.68 : 0.60)
+        readonly property color descInk: Qt.rgba(arena.focusedFg.r, arena.focusedFg.g, arena.focusedFg.b, arena.focusedIsLight ? 0.52 : 0.42)
+        visible: (laneRight - laneLeft) >= 140
+        x: Math.round(laneCenterX - width * 0.5)
+        y: tableSurface.arenaTop + tableSurface.cornerPadY
+        spacing: Math.max(2, Math.min(4, Math.round((tableSurface.halfH - 220) / 36)))
+        z: 14
+
+        Repeater {
+          model: [
+            { k: "← / →",   v: "Browse" },
+            { k: "↑ / ↓",   v: "Jump 5" },
+            { k: "Enter",   v: "Cast" },
+            { k: "W / [ ]", v: "Wallpaper" },
+            { k: "F",       v: "Favourite" },
+            { k: "Space",   v: "Peek" },
+            { k: "V",       v: "Fit" },
+            { k: "Tab",     v: "Decks" },
+            { k: "/",       v: "Search" },
+            { k: "C",       v: "Color" },
+            { k: "S",       v: "Sort" },
+            { k: "R",       v: "Random" },
+            { k: "Esc",     v: "Close" }
+          ]
+          delegate: Row {
+            required property var modelData
+            spacing: 12
+
+            PlainText {
+              width: 58
+              horizontalAlignment: Text.AlignRight
+              text: modelData.k
+              color: tabletopKeyHelp.keyInk
+              font.family: "Noto Serif"
+              font.pixelSize: 12
+            }
+
+            PlainText {
+              width: 78
+              text: modelData.v
+              color: tabletopKeyHelp.descInk
+              font.family: "Noto Serif"
+              font.pixelSize: 12
+            }
+          }
+        }
+      }
+
       // ---- 3A. BOTTOM-LEFT CORNER: FAT FACE-DOWN LIBRARY DECK STACK (EXACT MIRROR OF OPPONENT DECK) ----
       LibraryDeckStack {
         id: libraryDeckStack

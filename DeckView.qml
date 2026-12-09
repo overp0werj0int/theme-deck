@@ -101,7 +101,6 @@ Item {
   readonly property color chromeOutline: Qt.rgba(focusedAccent.r, focusedAccent.g, focusedAccent.b, focusedIsLight ? 0.58 : 0.52)
   readonly property color chromeFg: focusedFg
   readonly property color chromeMuted: Qt.rgba(focusedFg.r, focusedFg.g, focusedFg.b, 0.72)
-  readonly property color chromeAccentInk: DeckModel.hexToHsl(focusedAccent.toString()).l > 0.55 ? "#12141a" : "#ffffff"
 
   readonly property bool isPeek: activeModal === "peek"
   readonly property int handHeight: Math.round(Math.max(176, Math.min(220, root.height * 0.24)))
@@ -342,6 +341,8 @@ Item {
     if (wantSearch) Qt.callLater(function() { if (deckBoxLoader.item) deckBoxLoader.item.focusSearch() })
   }
 
+  property bool hasPayloadSourceTab: false
+
   function prepareOpen(payloadJson) {
     dismissingAfterCast = false
     battlefield.resetCastState()
@@ -356,7 +357,8 @@ Item {
     if (payloadJson && typeof payloadJson === "string" && payloadJson.length <= 2048) {
       try { parsed = JSON.parse(payloadJson) } catch (e) { parsed = null }
     }
-    if (parsed && typeof parsed.tab === "string" && DeckModel.SOURCE_TABS.indexOf(parsed.tab) !== -1) {
+    hasPayloadSourceTab = !!(parsed && typeof parsed.tab === "string" && DeckModel.SOURCE_TABS.indexOf(parsed.tab) !== -1)
+    if (hasPayloadSourceTab) {
       sourceTab = parsed.tab
     }
     activeModal = "none"
@@ -556,12 +558,20 @@ Item {
     battlefield.playCastAnimation()
   }
 
+  function resetTransientFiltersAfterCast() {
+    searchText = ""
+    colorFilterHex = ""
+    modeFilter = "all"
+    persistState()
+  }
+
   Timer {
     id: postCastDismissTimer
     interval: 170
     repeat: false
     onTriggered: {
       root.dismissingAfterCast = false
+      root.resetTransientFiltersAfterCast()
       root.dismissRequested()
     }
   }
@@ -587,22 +597,24 @@ Item {
     try {
       var doc = JSON.parse(raw)
       if (!doc || !Array.isArray(doc.themes)) return
+      var prevCurrentSlug = currentThemeSlug
       currentThemeSlug = String(doc.currentTheme || "")
       if (doc.state) {
         if (Array.isArray(doc.state.favourites)) favourites = doc.state.favourites.slice(0, 256)
         if (DeckModel.SORT_MODES.indexOf(doc.state.sortMode) !== -1) sortMode = doc.state.sortMode
         if (DeckModel.PREVIEW_FITS.indexOf(doc.state.previewFit) !== -1) previewFit = doc.state.previewFit
-        if (DeckModel.MODE_FILTERS.indexOf(doc.state.modeFilter) !== -1) modeFilter = doc.state.modeFilter
+        if (!hasPayloadSourceTab && DeckModel.SOURCE_TABS.indexOf(doc.state.sourceTab) !== -1) sourceTab = doc.state.sourceTab
         if (typeof doc.state.animateCard === "boolean") animateCard = doc.state.animateCard
       }
-      var keepSlug = selectedTheme ? selectedTheme.slug : currentThemeSlug
+      var currentChangedExternally = !!(currentThemeSlug && currentThemeSlug !== prevCurrentSlug)
+      var keepSlug = currentChangedExternally ? currentThemeSlug : (selectedTheme ? selectedTheme.slug : currentThemeSlug)
       allThemes = doc.themes.slice(0, 256)
       if (pendingInitialDeal) {
         pendingInitialDeal = false
         rebuildDeck("", true)
         triggerDeal()
       } else {
-        rebuildDeck(keepSlug, false)
+        rebuildDeck(keepSlug, currentChangedExternally)
       }
       if (bgTargetUrl && !bgCommittedUrl) commitBackgroundUrl(bgTargetUrl)
       Qt.callLater(checkBackgroundReady)
@@ -645,7 +657,7 @@ Item {
       favourites: favourites,
       sortMode: sortMode,
       previewFit: previewFit,
-      modeFilter: modeFilter,
+      modeFilter: "all",
       sourceTab: sourceTab,
       animateCard: animateCard
     })
@@ -937,6 +949,7 @@ Item {
       onDeckStackClicked: root.openDeckBoxes(false, false)
       onCastAnimationFinished: {
         if (Commons.Style.duration(100) === 0) {
+          root.resetTransientFiltersAfterCast()
           root.dismissRequested()
         } else {
           root.dismissingAfterCast = true
@@ -1082,65 +1095,6 @@ Item {
             if (themeData && !battlefield.casting) root.toggleFavourite(themeData.slug)
           }
         }
-      }
-    }
-
-    // ---- 4B. SCREEN-SPACE CAST BUTTON (Top-Right Screen Corner, No Perspective, Tight Padding) ----
-    Rectangle {
-      id: castButton
-      visible: !root.isPeek && root.activeModal === "none" && root.selectedTheme !== null
-      anchors.top: parent.top
-      anchors.right: parent.right
-      anchors.topMargin: 18
-      anchors.rightMargin: 22
-      height: 46
-      width: Math.round(castRow.implicitWidth) + 28
-      radius: 23
-      z: 60
-      color: root.focusedAccent
-      border.width: 2
-      border.color: Qt.lighter(root.focusedAccent, 1.25)
-
-      SoftShadow {
-        anchors.fill: parent
-        offset: Qt.vector2d(0, 8)
-        radius: parent.radius
-        blur: 22
-        spread: 1
-        color: Qt.rgba(0, 0, 0, root.focusedIsLight ? 0.30 : 0.54)
-        z: -1
-      }
-
-      Row {
-        id: castRow
-        anchors.centerIn: parent
-        spacing: 8
-
-        PlainText {
-          anchors.verticalCenter: parent.verticalCenter
-          anchors.verticalCenterOffset: 1
-          text: "\u{F0068}"
-          color: root.chromeAccentInk
-          font.family: Commons.Style.font.family
-          font.pixelSize: 19
-        }
-
-        PlainText {
-          anchors.verticalCenter: parent.verticalCenter
-          text: battlefield.casting ? "Casting…" : root.t("action.apply", "Cast")
-          color: root.chromeAccentInk
-          font.family: "Noto Serif"
-          font.pixelSize: 18
-          font.bold: true
-          horizontalAlignment: Text.AlignHCenter
-          verticalAlignment: Text.AlignVCenter
-        }
-      }
-
-      MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        onClicked: root.applySelectedTheme()
       }
     }
 
